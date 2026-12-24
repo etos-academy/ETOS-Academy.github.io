@@ -709,6 +709,7 @@ function startWriting(){
   const t=tier(Math.round(S.theta)); S.wPrompt=pick(WP[t]); S.wTarget=[30,60,90][t]; S.writing=''; go('writing');
 }
 let wtimer=null;
+const realWords=t=>new Set((t.toLowerCase().match(/[a-z']+/g)||[]).filter(x=>x==='i'||x==='a'||(x.length>1&&/[aeiouy]/.test(x)&&!/^(.)\1+$/.test(x)))).size;
 function viewWriting(){
   prog(4);
   app.innerHTML=`<main class="wrap view" style="padding-top:18px"><div class="card">
@@ -719,9 +720,9 @@ function viewWriting(){
     <div class="wc" id="wc"><span id="wn">0 words</span><div class="meter"><u id="wm"></u></div><span>${S.wTarget}</span></div>
     <button class="btn block" id="wnext" disabled>التالي ←</button>
   </div></main>`;
-  const w=document.getElementById('w'), wn=document.getElementById('wn'), wm=document.getElementById('wm'), wc=document.getElementById('wc'), nx=document.getElementById('wnext'), wh=document.getElementById('wh');
+  const w=document.getElementById('w'), wn=document.getElementById('wn'), wm=document.getElementById('wm'), wc=document.getElementById('wc'), nx=document.getElementById('wnext'), wh=document.getElementById('wh'), hint0=wh.textContent;
   w.value=S.writing||'';
-  const upd=()=>{ const n=wordsOf(w.value); wn.textContent=n+(n===1?' word':' words'); wm.style.width=Math.min(100,n/S.wTarget*100)+'%'; wc.classList.toggle('ok',n>=S.wTarget); nx.disabled=n<10; S.writing=w.value; };
+  const upd=()=>{ const n=wordsOf(w.value); wn.textContent=n+(n===1?' word':' words'); wm.style.width=Math.min(100,n/S.wTarget*100)+'%'; wc.classList.toggle('ok',n>=S.wTarget); const real=realWords(w.value); nx.disabled=n<10||real<6; if(n>=10&&real<6) wh.textContent='اكتب جمل حقيقية بالإنجليزي عشان نقدر نحدد مستواك.'; else if(wh.textContent.startsWith('اكتب جمل')) wh.textContent=hint0; S.writing=w.value; };
   w.addEventListener('input',()=>{ upd(); save(); });
   w.addEventListener('paste',e=>{ e.preventDefault(); const o=wh.textContent; wh.textContent='اكتب بنفسك من غير لصق.'; setTimeout(()=>{ wh.textContent=o; },1800); });
   upd();
@@ -832,11 +833,9 @@ function viewAnalyzing(){
   })();
 }
 function waText(){
-  const r=S.result, f=S.form, sk=r.sk, nm=k=>sk[k]!=null?LV(sk[k]):'-';
-  const w=(S.writing||'').trim().replace(/\s+/g,' ').slice(0,260);
-  const sp=S.sp.slice(1).map(x=>x&&x.text?x.text.replace(/\s+/g,' ').slice(0,110):'').filter(Boolean).join(' | ');
-  const code=S.resp.map(x=>x.i+(x.ok?'+':'-')).join(' ');
-  return `نتيجة اختبار تحديد المستوى | ETOS Placement Test\nName: ${f.name}\nEmail: ${f.email}\nWhatsApp: +${f.phone}\nLevel: ${LV(r.final)} (${BAND(r.final)})\nConfidence: ${r.confEn} (+/-${r.err} sublevel)\nGrammar ${nm('G')} | Vocabulary ${nm('V')} | Reading ${nm('R')} | Listening ${nm('T')} | Writing ${nm('W')} | Speaking ${nm('S')}`+(w?`\nWriting: "${w}"`:'')+(sp?`\nSpeaking: "${sp}"`:'')+`\nCode: v2 ${code}`;
+  const r=S.result, f=S.form, one=v=>String(v).replace(/[*_~`\s]+/g,' ').trim();
+  const skills=['G','V','R','T','W','S'].filter(k=>r.sk[k]!=null).map(k=>`• ${SKN[k]}: ${LV(r.sk[k])}`).join('\n');
+  return `*ETOS Placement Test*\n\n🎯 *My level: ${LV(r.final)}* (${BAND(r.final)})\n\n*Name:* ${one(f.name)}\n*WhatsApp:* +${f.phone}\n*Email:* ${f.email}\n\n*My skills*\n${skills}\n\nHi ETOS, I finished the test. Which group is right for me?`;
 }
 /* Tells the sheet which part the learner reached, so people who leave early are not lost. */
 const TRACK=['Microphone check','Grammar','Vocabulary','Reading','Listening','Writing','Speaking'];
