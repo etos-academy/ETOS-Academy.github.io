@@ -208,7 +208,7 @@ const CONFIG = {
   whatsapp: "201067265521",  // ETOS WhatsApp, country code + number, digits only
   seats: 10,                 // max students per group
   batchDate: "",             // first batch start date text, for example "السبت 10 يناير". Empty = "we will tell you the date"
-  leadEndpoint: "",          // optional: address that receives every finished test as JSON (for example a Google Apps Script web app)
+  leadEndpoint: "https://script.google.com/macros/s/AKfycbxCJX-lSResDkO248JPnBiAiV7tyzL5tvfOk8NBxWvnYicL9AEdwdBZ3A-yewswengs/exec",          // optional: address that receives every finished test as JSON (for example a Google Apps Script web app)
   skipSendAfter: 25          // seconds before the "can't open WhatsApp" link appears on the result gate
 };
 
@@ -566,7 +566,7 @@ function viewStart(){
     <div class="fld" id="fn"><label for="name">الاسم بالكامل</label><input id="name" autocomplete="name" placeholder="Your full name"><div class="err">اكتب اسمك (حرفين على الأقل).</div></div>
     <div class="fld" id="fe"><label for="email">الإيميل</label><input id="email" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com"><div class="err">اكتب إيميل صحيح، مثلًا name@example.com</div></div>
     <div class="fld" id="fp"><label for="phone">رقم الواتساب</label><div class="phone"><span class="cc">+20</span><input id="phone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="01XXXXXXXXX"></div><div class="err">اكتب رقم واتساب صحيح، مثلًا 01012345678</div></div>
-    <label class="chk" id="fc"><input type="checkbox" id="consent"><span>أوافق إن ETOS Academy تتواصل معايا على الواتساب والإيميل بخصوص نتيجتي.</span></label>
+    <label class="chk" id="fc"><input type="checkbox" id="consent"><span>أوافق إن ETOS Academy تستلم بياناتي وإجاباتي ونتيجتي، وتتواصل معايا على الواتساب والإيميل.</span></label>
     <button class="btn block" type="submit">كمّل ←</button>
     <p class="note">كل الخانات مطلوبة. هتحتاج: مايك شغال، وسماعات أو سماعة الموبايل، ومتصفح Chrome أو Safari، ومكان هادي. من غير مترجم أو قاموس.</p>
   </form>
@@ -647,7 +647,7 @@ function startReceptive(){
   const order=['G','V','R','T']; S.plan=[];
   for(const k of order){ if(k==='T'&&!S.listenOK) continue; for(let i=0;i<PLAN_N[k];i++) S.plan.push(k); }
   if(!S.listenOK) for(let i=0;i<3;i++) S.plan.push(i%2?'V':'R');
-  S.qi=0; S.asked=[]; S.resp=[]; S.theta=5; S.extra=0; pickNext(); go('lang');
+  S.t0=Date.now(); S.qi=0; S.asked=[]; S.resp=[]; S.theta=5; S.extra=0; pickNext(); go('lang');
 }
 function pickNext(){
   const k=S.plan[S.qi], target=Math.round(S.theta);
@@ -841,7 +841,7 @@ function waText(){
 function sendLead(){
   if(!CONFIG.leadEndpoint) return;
   try{ const r=S.result;
-    fetch(CONFIG.leadEndpoint,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({name:S.form.name,email:S.form.email,whatsapp:'+'+S.form.phone,level:LV(r.final),skills:Object.fromEntries(Object.entries(r.sk).map(([k,v])=>[SKN[k],v!=null?LV(v):null])),confidence:r.confEn,writing_prompt:S.wPrompt,writing_text:S.writing,speaking:S.sp.map(x=>x?{prompt:x.prompt,text:x.text,sec:Math.round(x.sec),conf:x.conf,pauses:x.pauses}:null),items:S.resp.map(x=>({i:x.i,s:x.s,l:x.l,ok:x.ok})),time:new Date().toISOString()})}).catch(()=>{});
+    fetch(CONFIG.leadEndpoint,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({name:S.form.name,email:S.form.email,whatsapp:'+'+S.form.phone,level:LV(r.final),skills:Object.fromEntries(Object.entries(r.sk).map(([k,v])=>[SKN[k],v!=null?LV(v):null])),confidence:r.confEn,minutes:S.t0?Math.round((Date.now()-S.t0)/60000):null,writing_prompt:S.wPrompt,writing_text:S.writing,speaking:S.sp.map(x=>x?{prompt:x.prompt,text:x.text,sec:Math.round(x.sec),conf:x.conf,pauses:x.pauses}:null),items:S.resp.map(x=>({i:x.i,s:x.s,l:x.l,ok:x.ok})),time:new Date().toISOString()})}).catch(()=>{});
   }catch(_){}
 }
 
@@ -893,7 +893,7 @@ function viewResult(){
     </section>
     <section class="card sec"><h3>الخطوة الجاية</h3>
       <ol class="steps">
-        <li><span><b>اتأكد إن نتيجتك وصلت ETOS على الواتساب.</b> لو ما بعتهاش، دوس الزرار تحت.</span></li>
+        <li><span><b>ابعتلنا رسالة النتيجة على الواتساب.</b> لو ما بعتهاش، دوس الزرار تحت.</span></li>
         <li><span>هنرشحلك مجموعة <b class="en" style="display:inline-block">${LV(L)}</b>. ${batch}.</span></li>
         <li><span>تحجز مقعدك (المجموعة ${CONFIG.seats} طلاب بس) وتبدأ من أول حصة.</span></li></ol>
       <div style="height:18px"></div>
