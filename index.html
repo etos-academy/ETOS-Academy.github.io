@@ -485,7 +485,7 @@ const hot=self.claude&&self.claude.hot;
 const app=document.getElementById('app'), progEl=document.getElementById('prog');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function save(){ try{ hot&&hot.snapshot&&hot.snapshot(()=>S); }catch(_){} }
-function go(step){ S.step=step; save(); render(); window.scrollTo({top:0}); }
+function go(step){ S.step=step; save(); render(); track(); window.scrollTo({top:0}); }
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const shuffle=a=>{ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
 const MICSVG='<svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 15a4 4 0 0 0 4-4V6a4 4 0 0 0-8 0v5a4 4 0 0 0 4 4zm6-4a1 1 0 1 0-2 0 4 4 0 0 1-8 0 1 1 0 1 0-2 0 6 6 0 0 0 5 5.9V20H9a1 1 0 1 0 0 2h6a1 1 0 1 0 0-2h-2v-3.1A6 6 0 0 0 18 11z"/></svg>';
@@ -838,10 +838,20 @@ function waText(){
   const code=S.resp.map(x=>x.i+(x.ok?'+':'-')).join(' ');
   return `نتيجة اختبار تحديد المستوى | ETOS Placement Test\nName: ${f.name}\nEmail: ${f.email}\nWhatsApp: +${f.phone}\nLevel: ${LV(r.final)} (${BAND(r.final)})\nConfidence: ${r.confEn} (+/-${r.err} sublevel)\nGrammar ${nm('G')} | Vocabulary ${nm('V')} | Reading ${nm('R')} | Listening ${nm('T')} | Writing ${nm('W')} | Speaking ${nm('S')}`+(w?`\nWriting: "${w}"`:'')+(sp?`\nSpeaking: "${sp}"`:'')+`\nCode: v2 ${code}`;
 }
+/* Tells the sheet which part the learner reached, so people who leave early are not lost. */
+const TRACK=['Microphone check','Grammar','Vocabulary','Reading','Listening','Writing','Speaking'];
+const post=o=>{ try{ fetch(CONFIG.leadEndpoint,{method:'POST',mode:'no-cors',keepalive:true,headers:{'Content-Type':'text/plain'},body:JSON.stringify(o)}).catch(()=>{}); }catch(_){} };
+function track(){
+  if(!CONFIG.leadEndpoint||!S.form.phone) return;
+  const step=S.step==='check'?'Microphone check':S.step==='lang'&&S.cur?SKN[BANK[S.cur.i].s]:S.step==='writing'?'Writing':S.step==='speaking'?'Speaking':'';
+  const n=TRACK.indexOf(step); if(n<0||n<=(S.tr==null?-1:S.tr)) return;
+  if(!S.id) S.id=Array.from({length:20},()=>'abcdefghijkmnpqrstuvwxyz23456789'[Math.floor(Math.random()*32)]).join('');
+  S.tr=n; save(); post({id:S.id,step,name:S.form.name,email:S.form.email,whatsapp:'+'+S.form.phone});
+}
 function sendLead(){
   if(!CONFIG.leadEndpoint) return;
   try{ const r=S.result;
-    fetch(CONFIG.leadEndpoint,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({name:S.form.name,email:S.form.email,whatsapp:'+'+S.form.phone,level:LV(r.final),skills:Object.fromEntries(Object.entries(r.sk).map(([k,v])=>[SKN[k],v!=null?LV(v):null])),confidence:r.confEn,minutes:S.t0?Math.round((Date.now()-S.t0)/60000):null,writing_prompt:S.wPrompt,writing_text:S.writing,speaking:S.sp.map(x=>x?{prompt:x.prompt,text:x.text,sec:Math.round(x.sec),conf:x.conf,pauses:x.pauses}:null),items:S.resp.map(x=>({i:x.i,s:x.s,l:x.l,ok:x.ok})),time:new Date().toISOString()})}).catch(()=>{});
+    fetch(CONFIG.leadEndpoint,{method:'POST',mode:'no-cors',keepalive:true,headers:{'Content-Type':'text/plain'},body:JSON.stringify({id:S.id,name:S.form.name,email:S.form.email,whatsapp:'+'+S.form.phone,level:LV(r.final),skills:Object.fromEntries(Object.entries(r.sk).map(([k,v])=>[SKN[k],v!=null?LV(v):null])),confidence:r.confEn,minutes:S.t0?Math.round((Date.now()-S.t0)/60000):null,writing_prompt:S.wPrompt,writing_text:S.writing,speaking:S.sp.map(x=>x?{prompt:x.prompt,text:x.text,sec:Math.round(x.sec),conf:x.conf,pauses:x.pauses}:null),items:S.resp.map(x=>({i:x.i,s:x.s,l:x.l,ok:x.ok})),time:new Date().toISOString()})}).catch(()=>{});
   }catch(_){}
 }
 
