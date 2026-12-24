@@ -564,11 +564,11 @@ function viewStart(){
     <h2 class="h">ابدأ الاختبار</h2>
     <p class="lead">اكتب بياناتك الأول. هتتبعت نتيجتك لأكاديمية ETOS وهنتواصل معاك بعدها.</p>
     <div class="fld" id="fn"><label for="name">الاسم بالكامل</label><input id="name" autocomplete="name" placeholder="Your full name"><div class="err">اكتب اسمك (حرفين على الأقل).</div></div>
-    <div class="fld" id="fe"><label for="email">الإيميل</label><input id="email" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com"><div class="err">اكتب إيميل صحيح، مثلًا name@example.com</div></div>
+    <div class="fld" id="fe"><label for="email">الإيميل <span style="font-weight:500;color:var(--muted)">(اختياري)</span></label><input id="email" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com"><div class="err">الإيميل فيه غلطة. صححه أو سيب الخانة فاضية.</div></div>
     <div class="fld" id="fp"><label for="phone">رقم الواتساب</label><div class="phone"><span class="cc">+20</span><input id="phone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="01XXXXXXXXX"></div><div class="err">اكتب رقم واتساب صحيح، مثلًا 01012345678</div></div>
     <label class="chk" id="fc"><input type="checkbox" id="consent"><span>أوافق إن ETOS Academy تستلم بياناتي وإجاباتي ونتيجتي، وتتواصل معايا على الواتساب والإيميل.</span></label>
     <button class="btn block" type="submit">كمّل ←</button>
-    <p class="note">كل الخانات مطلوبة. هتحتاج: مايك شغال، وسماعات أو سماعة الموبايل، ومتصفح Chrome أو Safari، ومكان هادي. من غير مترجم أو قاموس.</p>
+    <p class="note">الاسم ورقم الواتساب مطلوبين. هتحتاج: مايك شغال، وسماعات أو سماعة الموبايل، ومتصفح Chrome أو Safari، ومكان هادي. من غير مترجم أو قاموس.</p>
   </form>
   <ul class="parts view">
     <li><b>1</b><span><strong>Grammar &amp; Vocabulary</strong>أسئلة اختيار من متعدد بتتغير حسب إجاباتك، حوالي 8 دقايق.</span></li>
@@ -583,7 +583,7 @@ function viewStart(){
   f.addEventListener('submit',e=>{
     e.preventDefault();
     const name=S.form.name.trim(), email=S.form.email.trim(), ph=normPhone(S.form.phone);
-    const okN=name.length>=2, okE=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email), okP=!!ph, okC=S.consent;
+    const okN=name.length>=2, okE=!email||/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email), okP=!!ph, okC=S.consent;
     document.getElementById('fn').classList.toggle('bad',!okN);
     document.getElementById('fe').classList.toggle('bad',!okE);
     document.getElementById('fp').classList.toggle('bad',!okP);
@@ -835,7 +835,7 @@ function viewAnalyzing(){
 function waText(){
   const r=S.result, f=S.form, one=v=>String(v).replace(/[*_~`\s]+/g,' ').trim();
   const skills=['G','V','R','T','W','S'].filter(k=>r.sk[k]!=null).map(k=>`• ${SKN[k]}: ${LV(r.sk[k])}`).join('\n');
-  return `*ETOS Placement Test*\n\n🎯 *My level: ${LV(r.final)}* (${BAND(r.final)})\n\n*Name:* ${one(f.name)}\n*WhatsApp:* +${f.phone}\n*Email:* ${f.email}\n\n*My skills*\n${skills}\n\nHi ETOS, I finished the test. Which group is right for me?`;
+  return `*ETOS Placement Test*\n\n🎯 *My level: ${LV(r.final)}* (${BAND(r.final)})\n\n*Name:* ${one(f.name)}\n*WhatsApp:* +${f.phone}\n${f.email?`*Email:* ${f.email}\n`:''}\n*My skills*\n${skills}\n\nHi ETOS, I finished the test. Which group is right for me?`;
 }
 /* Tells the sheet which part the learner reached, so people who leave early are not lost. */
 const TRACK=['Microphone check','Grammar','Vocabulary','Reading','Listening','Writing','Speaking'];
@@ -863,7 +863,7 @@ function viewGate(){
     <div class="lock" aria-hidden="true">B?.?</div>
     <p class="lead">ابعت نتيجتك لأكاديمية ETOS على واتساب، وهتشوف مستواك والتفاصيل هنا على طول. الرسالة جاهزة، بتدوس إرسال بس.</p>
     <a class="btn block" id="send" href="${href}" target="_blank" rel="noopener">ابعت النتيجة واعرف مستواك ←</a>
-    <p class="note">هتتبعت: اسمك وإيميلك ورقمك ومستواك في كل مهارة.</p>
+    <p class="note">هتتبعت: بياناتك ومستواك في كل مهارة.</p>
     <div id="alt" hidden><button class="link" id="skip">مش قادر أفتح واتساب؟ اعرض النتيجة</button></div>
   </div></main>`;
   document.getElementById('send').addEventListener('click',()=>{ setTimeout(()=>go('result'),500); });
@@ -910,7 +910,7 @@ function viewResult(){
       <div style="height:10px"></div>
       <div class="row"><a class="btn ghost" href="${waLink('Hello ETOS, I took the placement test and I have a question.')}" target="_blank" rel="noopener">Contact us</a><button class="btn ghost" id="cp">انسخ النتيجة</button><button class="btn ghost" id="again">اعمل الاختبار تاني</button></div>
       <div class="toast" id="ts" aria-live="polite"></div>
-      <p class="note center">هنتواصل معاك على <bdi dir="ltr">+${esc(S.form.phone)}</bdi> و <bdi dir="ltr">${esc(S.form.email)}</bdi></p>
+      <p class="note center">هنتواصل معاك على <bdi dir="ltr">+${esc(S.form.phone)}</bdi>${S.form.email?` و <bdi dir="ltr">${esc(S.form.email)}</bdi>`:''}</p>
       <p class="disc">مستويات A1.1 إلى B2.3 تقسيم داخلي في ETOS مبني على أوصاف CEFR، وليست تصنيفًا رسميًا أو شهادة. النتيجة تقدير أولي بيساعدنا نحطك في المجموعة المناسبة، وبنراجعها معاك في أول حصة.</p>
     </section></main>`;
   document.getElementById('cp').addEventListener('click',async()=>{
