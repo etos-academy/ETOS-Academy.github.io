@@ -355,7 +355,7 @@ const RAW=[
 ['G',10,"He is said ___ the best surgeon in the country.","to be","being","been","be"],
 ['G',10,"She is looking forward to ___ you next week.","meeting","meet","met","have met"],
 ['G',10,"The more you practise, ___ you become.","the better","better","the best","best"],
-['G',10,"If I had left earlier, I ___ the flight.","wouldn't have missed","wouldn't miss","won't miss","hadn't missed"],
+['G',10,"If I had left earlier, I ___ my flight yesterday.","wouldn't have missed","wouldn't miss","won't miss","hadn't missed"],
 ['G',10,"You ___ told me you were coming! I'd have cooked dinner.","should have","must have","would have","may have"],
 ['G',10,"Not only ___ late, but he also forgot the documents.","did he arrive","he arrived","he did arrive","he had arrived"],
 ['G',10,"The man ___ at the desk by the window is our new director.","sitting","sat","sits","is sitting"],
@@ -410,7 +410,7 @@ const RAW=[
 ['V',6,"She is very ___: she always arrives on time and does what she promises.","reliable","nervous","shy","lazy"],
 ['V',6,"I'd like to ___ a complaint about the service.","make","do","say","tell"],
 ['V',6,"He's trying to give ___ smoking.","up","in","away","out"],
-['V',6,"I ___ my old school friends. I haven't seen them for years.","miss","lose","forget","fail"],
+['V',6,"I ___ my old school friends. I haven't seen them for years.","miss","lose","wish","fail"],
 ['V',6,"The flight was ___ because of the storm, so we never left the airport.","cancelled","landed","booked","arrived"],
 ['V',7,"She earns a good ___ in her new job.","salary","price","fare","fee"],
 ['V',7,"The shop offers a 20% ___ on all shoes this week.","discount","refund","receipt","budget"],
@@ -434,7 +434,7 @@ const RAW=[
 ['V',10,"Despite the setbacks, she ___ and finally succeeded.","persevered","hesitated","surrendered","complained"],
 ['V',10,"The two companies decided to ___ their resources to develop the product.","pool","drain","waste","ignore"],
 ['V',10,"The evidence was not strong enough to ___ a decision.","justify","satisfy","qualify","modify"],
-['V',10,"She has a good ___ of the subject, but she needs more practice.","grasp","touch","catch","hold"],
+['V',10,"She has a good ___ of the subject, but she needs more practice.","grasp","touch","catch","glance"],
 ['V',10,"The plan looks good on paper, but it isn't ___ in practice.","feasible","edible","legible","visible"],
 ['V',11,"Her sudden resignation took everyone by ___.","surprise","shock","accident","mistake"],
 ['V',11,"The manager's comments were deliberately ___, so nobody knew what he really meant.","ambiguous","ambitious","obvious","sincere"],
@@ -848,12 +848,13 @@ STT.src=`
 let pipe=null;
 const lib='https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.1';
 function cut(a){ const S=16000,F=480,out=[]; let s=0; while(a.length-s>15*S){ let best=s+14*S,low=1e9; for(let p=s+7*S;p<s+14*S;p+=F){ let e=0; for(let k=0;k<F*4;k++) e+=Math.abs(a[p+k]||0); if(e<low){ low=e; best=p+F*2; } } out.push(a.slice(s,best)); s=best; } out.push(a.slice(s)); return out.filter(x=>x.length>S*.4); }
+function squeeze(a){ const F=480,n=Math.floor(a.length/F); if(n<10) return a; const e=new Float32Array(n); for(let i=0;i<n;i++){ let q=0; for(let k=0;k<F;k++){ const x=a[i*F+k]; q+=x*x; } e[i]=Math.sqrt(q/F); } const s=Array.from(e).sort((x,y)=>x-y), th=Math.max(.004,Math.min(s[Math.floor(n*.95)]*.12,s[Math.floor(n*.1)]*4)); const keep=new Uint8Array(n); for(let i=0;i<n;i++) if(e[i]>th) for(let j=Math.max(0,i-9);j<=Math.min(n-1,i+9);j++) keep[j]=1; let c=0; for(const x of keep) c+=x; if(!c) return a; const o=new Float32Array(c*F); let p=0; for(let i=0;i<n;i++) if(keep[i]){ o.set(a.subarray(i*F,i*F+F),p); p+=F; } return o; }
 function loud(a){ let m=0; for(let i=0;i<a.length;i+=4){ const v=Math.abs(a[i]); if(v>m) m=v; } return m; }
 function tidy(t){ const w=t.replace(/\\s+/g,' ').trim().split(' '); for(let n=1;n<=8;n++) for(let i=0;i+n*3<=w.length;i++){ const g=w.slice(i,i+n).join(' ').toLowerCase(); while(i+n*3<=w.length&&w.slice(i+n,i+2*n).join(' ').toLowerCase()===g&&w.slice(i+2*n,i+3*n).join(' ').toLowerCase()===g) w.splice(i+n,n); } return w.join(' '); }
 self.onmessage=async e=>{ const d=e.data;
   try{
     if(d.load){ const T=await import(lib); T.env.allowLocalModels=false; T.env.backends.onnx.wasm.numThreads=1; pipe=await T.pipeline('automatic-speech-recognition','onnx-community/moonshine-tiny-ONNX',{dtype:'q8',device:'wasm'}); self.postMessage({ready:1}); return; }
-    const m=loud(d.pcm); let out=''; if(m>.004){ const g=Math.min(8,.7/m); if(g>1.2) for(let i=0;i<d.pcm.length;i++) d.pcm[i]*=g; for(const part of cut(d.pcm)){ const r=await pipe(part); out+=' '+(r.text||''); } }
+    d.pcm=squeeze(d.pcm); const m=loud(d.pcm); let out=''; if(m>.004){ const g=Math.min(8,.7/m); if(g>1.2) for(let i=0;i<d.pcm.length;i++) d.pcm[i]*=g; for(const part of cut(d.pcm)){ const r=await pipe(part); out+=' '+(r.text||''); } }
     self.postMessage({id:d.id,text:tidy(out)});
   }catch(err){ self.postMessage({fail:String(err&&err.message||err).slice(0,120),id:d.id}); }
 };`;
