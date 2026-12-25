@@ -492,7 +492,25 @@ let S=fresh();
 const hot=self.claude&&self.claude.hot;
 const app=document.getElementById('app'), progEl=document.getElementById('prog');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function save(){ try{ hot&&hot.snapshot&&hot.snapshot(()=>S); }catch(_){} }
+/* ---------- Progress stays on this device for 7 days ---------- */
+const KEEP='etos_test_v1', KEEP_DAYS=7;
+function keep(){ try{ if(S.step==='start'&&!S.form.name&&!S.form.phone) return; localStorage.setItem(KEEP,JSON.stringify({t:Date.now(),bank:BANK.length,s:S})); }catch(_){} }
+function forget(){ try{ localStorage.removeItem(KEEP); }catch(_){} }
+function kept(){
+  try{ const k=JSON.parse(localStorage.getItem(KEEP)||'null'); if(!k) return null;
+    if(!k.s||!k.s.step||k.bank!==BANK.length||Date.now()-k.t>KEEP_DAYS*864e5){ forget(); return null; } return k; }catch(_){ forget(); return null; }
+}
+/* Where the learner came from: ?from=ig, ?from=wa, ?from=ad-freeze ... */
+const SRC=(()=>{
+  const NAMES={ig:'Instagram',fb:'Facebook',wa:'WhatsApp',tt:'TikTok',ad:'Ad'}; let v='';
+  try{ const q=new URLSearchParams(location.search), raw=(q.get('from')||q.get('utm_source')||'').toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,30);
+    if(raw) v=NAMES[raw]||(raw.startsWith('ad-')?'Ad: '+raw.slice(3):raw);
+    else if(/Instagram/i.test(navigator.userAgent)||/instagram\.com/i.test(document.referrer)) v='Instagram';
+    else if(/FBAN|FBAV/i.test(navigator.userAgent)||/facebook\.com/i.test(document.referrer)) v='Facebook'; }catch(_){}
+  try{ if(v) localStorage.setItem('etos_from',v); else v=localStorage.getItem('etos_from')||''; }catch(_){}
+  return v||'Direct link';
+})();
+function save(){ keep(); try{ hot&&hot.snapshot&&hot.snapshot(()=>S); }catch(_){} }
 function go(step){ S.step=step; save(); render(); track(); window.scrollTo({top:0}); }
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const shuffle=a=>{ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
@@ -507,6 +525,16 @@ const UA=navigator.userAgent, ANDROID=/Android/i.test(UA), IOS=/iPhone|iPad|iPod
 const INAPP=/Instagram|FBAN|FBAV|FB_IAB|Messenger|TikTok|musical_ly|BytedanceWebview|Snapchat|Line\/|; wv\)/i.test(UA);
 const PLAYER=new Audio(); PLAYER.preload='auto';
 let playId=0;
+/* Audio is downloaded ahead and kept in the browser cache, so weak internet does not stop Listening. */
+const CLIP={};
+async function preload(name){
+  if(CLIP[name]) return; CLIP[name]='wait';
+  try{ const u='audio/'+name+'.mp3'; let c=null,r=null; try{ c=await caches.open('etos-audio-v1'); r=await c.match(u); }catch(_){}
+    if(!r){ r=await fetch(u); if(!r.ok) throw 0; if(c) try{ await c.put(u,r.clone()); }catch(_){} }
+    CLIP[name]=URL.createObjectURL(new Blob([await r.arrayBuffer()],{type:'audio/mpeg'})); }catch(_){ delete CLIP[name]; }
+}
+let preAll=false;
+async function preloadAll(){ if(preAll) return; preAll=true; await preload('check'); for(const b of BANK) if(b.s==='T') await preload('q'+b.i); }
 function stopSound(){ playId++; try{ PLAYER.pause(); }catch(_){} }
 /* done(true) when the file played to the end, done(false) when it could not play. */
 function playFile(name,done,started){
@@ -515,7 +543,7 @@ function playFile(name,done,started){
   PLAYER.onended=()=>end(true); PLAYER.onerror=()=>end(false);
   PLAYER.ontimeupdate=()=>{ if(me===playId&&!went&&PLAYER.currentTime>0){ went=true; started&&started(); clearTimeout(dog); dog=setTimeout(()=>{ if(me===playId) stopSoundQuiet(); end(true); },40000); } };
   dog=setTimeout(()=>{ if(me===playId) stopSoundQuiet(); end(false); },15000);
-  PLAYER.muted=false; PLAYER.volume=1; PLAYER.src='audio/'+name+'.mp3';
+  PLAYER.muted=false; PLAYER.volume=1; PLAYER.src=/^blob:/.test(CLIP[name]||'')?CLIP[name]:'audio/'+name+'.mp3';
   try{ const p=PLAYER.play(); if(p&&p.catch) p.catch(()=>end(false)); }catch(_){ end(false); }
 }
 function stopSoundQuiet(){ try{ PLAYER.pause(); }catch(_){} }
@@ -635,7 +663,7 @@ function prog(part){
 /* ---------- Start ---------- */
 function inappNote(){
   if(!INAPP) return '';
-  const link=ANDROID?`<div style="height:10px"></div><a class="btn navy sm" href="intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end">افتح في Chrome</a>`:'';
+  const link=ANDROID?`<div style="height:10px"></div><a class="btn navy sm" href="intent://${location.host}${location.pathname}?from=${encodeURIComponent(({Instagram:'ig',Facebook:'fb',WhatsApp:'wa',TikTok:'tt',Ad:'ad'})[SRC]||SRC.replace('Ad: ','ad-'))}#Intent;scheme=https;package=com.android.chrome;end">افتح في Chrome</a>`:'';
   return `<div class="warn">إنت فاتح الاختبار من جوه تطبيق (زي انستجرام)، والمايك ممكن ما يشتغلش هنا. ${ANDROID?'افتحه من Chrome:':'دوس على ⋯ فوق واختار <span class="en" style="display:inline-block">Open in external browser</span>.'}${link}</div>`;
 }
 function viewStart(){
@@ -656,7 +684,7 @@ function viewStart(){
     <div class="fld" id="fp"><label for="phone">رقم الواتساب</label><div class="phone"><span class="cc">+20</span><input id="phone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="01XXXXXXXXX"></div><div class="err">اكتب رقم واتساب صحيح، مثلًا 01012345678</div></div>
     <label class="chk" id="fc"><input type="checkbox" id="consent"><span>أوافق إن ETOS Academy تستلم بياناتي وإجاباتي ونتيجتي، وتتواصل معايا على الواتساب والإيميل.</span></label>
     <button class="btn block" type="submit">كمّل ←</button>
-    <p class="note">الاسم ورقم الواتساب مطلوبين. هتحتاج: مايك شغال، وسماعات أو سماعة الموبايل، ومتصفح Chrome أو Safari، ومكان هادي. من غير مترجم أو قاموس.</p>
+    <p class="note">الاسم ورقم الواتساب مطلوبين. هتحتاج: مايك شغال، وسماعات أو سماعة الموبايل، ومتصفح Chrome أو Safari، ومكان هادي. من غير مترجم أو قاموس. تقدمك بيتحفظ على جهازك 7 أيام، فلو الصفحة قفلت ترجع تكمّل.</p>
   </form>
   <ul class="parts view">
     <li><b>1</b><span><strong>Grammar &amp; Vocabulary</strong>أسئلة اختيار من متعدد بتتغير حسب إجاباتك، حوالي 8 دقايق.</span></li>
@@ -689,6 +717,7 @@ function normPhone(raw){
 
 /* ---------- Check: sound first, then microphone (required) ---------- */
 function viewCheck(){
+  preloadAll();
   progEl.innerHTML='';
   const heard=S.listenOK===true;
   app.innerHTML=`<main class="wrap view" style="padding-top:18px"><div class="card">
@@ -745,7 +774,7 @@ function uncertain(){
 function viewQ(){
   const it=BANK[S.cur.i], ord=S.cur.ord, isX=S.extra>0&&S.qi>=S.plan.length-S.extra;
   prog(['G','V','R','T'].indexOf(it.s));
-  const lis=it.s==='T';
+  const lis=it.s==='T'; if(S.listenOK) preloadAll();
   app.innerHTML=`<main class="wrap view" style="padding-top:18px"><div class="card">
     <div class="qmeta"><span class="chip ${isX?'x':''}">${isX?'Extra check':SKN[it.s]}</span><span class="cnt">${S.qi+1} / ${S.plan.length}</span></div>
     ${it.s==='R'?`<blockquote class="passage en">${esc(it.t)}</blockquote>`:''}
@@ -952,7 +981,7 @@ function track(){
   const step=S.step==='check'?'Microphone check':S.step==='lang'&&S.cur?SKN[BANK[S.cur.i].s]:S.step==='writing'?'Writing':S.step==='speaking'?'Speaking':'';
   const n=TRACK.indexOf(step); if(n<0||n<=(S.tr==null?-1:S.tr)) return;
   if(!S.id) S.id=Array.from({length:20},()=>'abcdefghijkmnpqrstuvwxyz23456789'[Math.floor(Math.random()*32)]).join('');
-  S.tr=n; save(); post({id:S.id,step,name:S.form.name,email:S.form.email,whatsapp:'+'+S.form.phone,skipped:skipText()});
+  S.tr=n; save(); post({id:S.id,step,name:S.form.name,email:S.form.email,whatsapp:'+'+S.form.phone,skipped:skipText(),source:SRC});
 }
 /* What the learner skipped, in words for the team's sheet. */
 function skipText(){
@@ -966,12 +995,12 @@ function skipText(){
 }
 function reportSkip(after){
   if(!CONFIG.leadEndpoint||!S.id) return;
-  post({id:S.id,step:TRACK[Math.max(0,S.tr||0)],after:!!after,name:S.form.name,email:S.form.email,whatsapp:'+'+S.form.phone,skipped:skipText()});
+  post({id:S.id,step:TRACK[Math.max(0,S.tr||0)],after:!!after,name:S.form.name,email:S.form.email,whatsapp:'+'+S.form.phone,skipped:skipText(),source:SRC});
 }
 function sendLead(){
   if(!CONFIG.leadEndpoint) return;
   try{ const r=S.result;
-    fetch(CONFIG.leadEndpoint,{method:'POST',mode:'no-cors',keepalive:true,headers:{'Content-Type':'text/plain'},body:JSON.stringify({id:S.id,name:S.form.name,email:S.form.email,whatsapp:'+'+S.form.phone,level:LV(r.final),skills:Object.fromEntries(Object.entries(r.sk).map(([k,v])=>[SKN[k],v!=null?LV(v):null])),confidence:r.confEn,skipped:skipText(),minutes:S.t0?Math.round((Date.now()-S.t0)/60000):null,writing_prompt:S.wPrompt,writing_text:S.writing,speaking:S.sp.map(x=>x?{prompt:x.prompt,text:x.audio?`[Spoke ${Math.round(x.sec)} sec, no transcript: check with a teacher]`:x.text,sec:Math.round(x.sec),conf:x.conf,pauses:x.pauses}:null),items:S.resp.map(x=>({i:x.i,s:x.s,l:x.l,ok:x.ok})),time:new Date().toISOString()})}).catch(()=>{});
+    fetch(CONFIG.leadEndpoint,{method:'POST',mode:'no-cors',keepalive:true,headers:{'Content-Type':'text/plain'},body:JSON.stringify({id:S.id,name:S.form.name,email:S.form.email,whatsapp:'+'+S.form.phone,level:LV(r.final),skills:Object.fromEntries(Object.entries(r.sk).map(([k,v])=>[SKN[k],v!=null?LV(v):null])),confidence:r.confEn,skipped:skipText(),source:SRC,minutes:S.t0?Math.round((Date.now()-S.t0)/60000):null,writing_prompt:S.wPrompt,writing_text:S.writing,speaking:S.sp.map(x=>x?{prompt:x.prompt,text:x.audio?`[Spoke ${Math.round(x.sec)} sec, no transcript: check with a teacher]`:x.text,sec:Math.round(x.sec),conf:x.conf,pauses:x.pauses}:null),items:S.resp.map(x=>({i:x.i,s:x.s,l:x.l,ok:x.ok})),time:new Date().toISOString()})}).catch(()=>{});
   }catch(_){}
 }
 
@@ -1053,11 +1082,26 @@ document.addEventListener('keydown',e=>{
   if(/^[1-4]$/.test(e.key)){ const b=app.querySelector('.opt[data-k="'+(+e.key-1)+'"]'); if(b) b.click(); }
   else if(e.key==='Enter'){ const n=document.getElementById('next'); if(n) n.click(); }
 });
+/* Someone comes back to an unfinished test, or to a saved result. */
+function viewResume(k){
+  const s=k.s, fin=s.step==='result'||s.step==='gate', first=esc(String(s.form.name||'').trim().split(' ')[0]);
+  const where={check:'اختبار الصوت والمايك',lang:s.cur&&BANK[s.cur.i]?`<span class="en" style="display:inline-block">${SKN[BANK[s.cur.i].s]}</span>`:'الأسئلة',writing:'<span class="en" style="display:inline-block">Writing</span>',speaking:'<span class="en" style="display:inline-block">Speaking</span>',analyzing:'<span class="en" style="display:inline-block">Speaking</span>'}[s.step]||'';
+  progEl.innerHTML='';
+  app.innerHTML=`<main class="wrap view" style="padding-top:24px"><div class="card center">
+    <h2 class="h">أهلًا تاني يا ${first}</h2>
+    <p class="lead">${fin?'نتيجتك محفوظة على الجهاز ده.':`إجاباتك محفوظة. وقفت عند ${where}.`}</p>
+    <button class="btn block" id="res">${fin?'اعرض نتيجتي ←':'كمّل من مكان ما وقفت ←'}</button><div style="height:10px"></div>
+    <button class="btn ghost block" id="new">${fin?'اختبار جديد':'ابدأ من الأول'}</button>
+    <p class="note">لو إنت مش ${first}، دوس "${fin?'اختبار جديد':'ابدأ من الأول'}" وبياناته هتتمسح من الجهاز.</p></div></main>`;
+  document.getElementById('res').addEventListener('click',()=>{ S=Object.assign(fresh(),s); if(S.t0) S.t0+=Date.now()-k.t; if(S.step==='analyzing') S.step='speaking'; save(); render(); });
+  document.getElementById('new').addEventListener('click',()=>{ forget(); S=fresh(); render(); });
+}
 function boot(d){
   if(d&&d.step){ S=Object.assign(S,d); if(S.step==='analyzing') S.step='speaking'; }
   render();
 }
-if(hot&&hot.ready) hot.ready(boot); else boot((hot&&hot.data)||{});
+if(hot&&hot.ready) hot.ready(boot); else { const k=kept(); if(k&&k.s.step!=='start'&&k.s.form&&k.s.form.phone) viewResume(k); else { if(k&&k.s.form) S.form=Object.assign(S.form,k.s.form); boot((hot&&hot.data)||{}); } }
+if('serviceWorker' in navigator&&/\.github\.io$|^localhost$/.test(location.hostname)) addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
 </body>
 </html>
