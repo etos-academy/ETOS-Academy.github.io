@@ -278,6 +278,11 @@ textarea.dict{min-height:92px}
 .won{display:inline-block;background:#FFF3CF;border:1.5px solid #FFC93C;border-radius:99px;padding:5px 14px;font-weight:700;font-size:14px;margin:0 0 12px}
 .chk a{color:inherit}.chk[hidden]{display:none}
 .low .scene *,.low .peek *,.low .hop,.low .runner *{animation:none!important}.low .conf,.low .stars,.low .waves,.low .notes{display:none}
+.scene.place{height:auto;background:none;max-width:430px;margin:0 auto 16px;aspect-ratio:1/.8}.scene.place img{width:100%;height:100%;object-fit:cover;object-position:50% 0;transform-origin:50% 0;display:block;animation:zoomin 9s ease-out both}@keyframes zoomin{from{transform:scale(1)}to{transform:scale(1.07)}}
+.scene.cutout{background:linear-gradient(#DCE9FF,#F6FAFF)}.eto{height:216px;width:auto;filter:drop-shadow(0 8px 9px rgba(10,41,88,.22));transform-origin:50% 100%;animation:sway 2.8s ease-in-out infinite}@keyframes sway{0%,100%{transform:rotate(-1.6deg)}50%{transform:rotate(1.8deg) translateY(-5px)}}
+.stairs.hs{position:relative;margin-top:104px}.heto{position:absolute;left:-1%;bottom:34px;height:172px;width:auto;z-index:2;filter:drop-shadow(0 8px 10px rgba(0,0,0,.35));transform-origin:50% 100%;animation:sway 2.8s ease-in-out infinite}
+.side{float:left;height:150px;width:auto;margin:-6px 12px 6px -4px;filter:drop-shadow(0 6px 7px rgba(10,41,88,.2))}.hd{display:flex;justify-content:space-between;align-items:flex-end}.hd h3{margin-bottom:12px}.stand{height:112px;width:auto;margin:-14px 0 -3px 6px;position:relative;z-index:1}
+.low .eto,.low .heto,.low .scene.place img{animation:none}
 
 @media (max-width:480px){.brk .r{grid-template-columns:92px 1fr 44px;font-size:12px}.card{padding:22px 16px}.qtext{font-size:19px}.cu span{display:none}.cu{padding:7px 9px}}
 </style>
@@ -1004,57 +1009,12 @@ function scoreWriting(text,mins,target){
 
 /* ---------- Eto, the ETOS desert fox (original character) and the game layer ---------- */
 const FX={ear:'#F2B25F',fur:'#F7C27A',cream:'#FFF3DF',pink:'#F59C98',ink:'#1A1F33',navy:'#0A2958',red:'#E8132B'};
-/* Things Eto wins on the way, one per station. */
-const GEAR={
- shades:'<g><path d="M80 82h33v9q0 13-14 13h-5q-14 0-14-13zM127 82h33v9q0 13-14 13h-5q-14 0-14-13z" fill="#1A1F33"/><path d="M111 85h18" stroke="#1A1F33" stroke-width="5"/><path d="M87 87l8 0-6 9zM134 87l8 0-6 9z" fill="#fff" opacity=".35"/></g>',
- grad:'<g><path d="M82 44q38-16 76 0v14q-38-14-76 0z" fill="#0A2958"/><path d="M120 4l72 24-72 24-72-24z" fill="#123A7A" stroke="#0A2958" stroke-width="3" stroke-linejoin="round"/><path d="M120 28l54 9v20" fill="none" stroke="#FFC93C" stroke-width="4"/><path d="M169 55h10l3 15h-16z" fill="#FFC93C"/></g>',
- beret:'<g><path d="M74 55q-8-34 50-37q56-1 48 31q-6 8-24 5q-40-8-74 1z" fill="#E8132B"/><path d="M124 19q0-9 6-12" stroke="#A80E20" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M76 56q36-12 78-1" stroke="#A80E20" stroke-width="5" fill="none" stroke-linecap="round"/></g>',
- cap:'<g><path d="M68 62q2-46 52-46t52 46q-52-16-104 0z" fill="#E8132B"/><path d="M118 52q44 0 74 18q-34 2-76-6z" fill="#A80E20"/><circle cx="120" cy="17" r="5" fill="#A80E20"/><path d="M120 18v36" stroke="#A80E20" stroke-width="2.500"/></g>',
- crown:'<g><path d="M80 56L74 16l25 18L120 4l21 30 25-18-6 40q-40-13-80 0z" fill="#FFC93C" stroke="#D99A00" stroke-width="3" stroke-linejoin="round"/><circle cx="120" cy="38" r="5" fill="#E8132B"/><circle cx="97" cy="42" r="4" fill="#0A2958"/><circle cx="143" cy="42" r="4" fill="#0A2958"/></g>'
-};
-function fox(pose,gear){
-  const happy=['cheer','rocket','music','skate','trophy'].includes(pose), arm=(id,d,px,py)=>`<g class="arm ${id}"><path d="${d}" fill="none" stroke="#123A7A" stroke-width="19" stroke-linecap="round"/><circle cx="${px}" cy="${py}" r="10.500" fill="${FX.fur}"/></g>`;
-  const A={wave:['M92 154 L76 182',74,186,'M150 152 L178 116',181,111],cheer:['M92 152 L62 118',59,113,'M148 152 L178 118',181,113],tea:['M90 156 L94 182',96,187,'M150 156 L150 182',149,187],book:['M90 158 L96 184',98,187,'M150 158 L144 184',142,187],pencil:['M92 156 L78 182',77,186,'M149 154 L170 170',174,172],mic:['M92 154 L70 132',67,128,'M148 156 L137 172',134,175],music:['M92 154 L66 138',62,135,'M148 154 L174 138',178,135],search:['M92 156 L80 184',79,188,'M148 153 L172 136',176,133],trophy:['M92 153 L70 116',68,111,'M148 153 L170 116',172,111],skate:['M92 154 L62 148',57,147,'M148 154 L178 148',183,147],rocket:['M92 154 L70 176',68,180,'M148 152 L176 122',179,117],sit:['M92 156 L82 186',81,190,'M148 156 L158 186',159,190]}[pose]||['M92 156 L82 186',81,190,'M148 156 L158 186',159,190];
-  const eyes=happy?`<path d="M88 92q9-12 18 0M134 92q9-12 18 0" fill="none" stroke="${FX.ink}" stroke-width="5" stroke-linecap="round"/>`:`<g class="blink"><ellipse cx="97" cy="90" rx="8" ry="11" fill="${FX.ink}"/><ellipse cx="143" cy="90" rx="8" ry="11" fill="${FX.ink}"/><circle cx="100" cy="86" r="3" fill="#fff"/><circle cx="146" cy="86" r="3" fill="#fff"/></g>`;
-  const mouth=['cheer','mic','rocket','trophy'].includes(pose)?`<path class="${pose==='mic'?'sing':''}" d="M107 113q13 6 26 0q-1 18-13 18t-13-18z" fill="#8E1020"/><path d="M113 124q7-4 14 0q-3 6-7 6t-7-6z" fill="${FX.pink}"/>`:`<path d="M106 113q7 9 14 1q7 8 14-1" fill="none" stroke="${FX.ink}" stroke-width="3.500" stroke-linecap="round"/>`;
-  const P={tea:`<g><path d="M103 172h34v17q0 10-10 10h-14q-10 0-10-10z" fill="#fff" stroke="${FX.navy}" stroke-width="3"/><path d="M137 176h7q6 0 6 7t-7 7h-6" fill="none" stroke="${FX.navy}" stroke-width="3"/><path d="M107 176h26v5h-26z" fill="#B4552D"/><g class="steam" fill="none" stroke="#9FB2D1" stroke-width="4" stroke-linecap="round"><path d="M113 165q-5-7 0-13"/><path d="M121 165q5-7 0-13"/><path d="M129 165q-5-7 0-13"/></g></g>`,
-   book:`<g><path d="M120 180q-20-12-44-6v34q24-6 44 6z" fill="#fff" stroke="${FX.red}" stroke-width="4"/><path d="M120 180q20-12 44-6v34q-24-6-44 6z" fill="#fff" stroke="${FX.red}" stroke-width="4"/><path d="M84 184q14-2 28 4M84 193q14-2 28 4M156 184q-14-2-28 4M156 193q-14-2-28 4" stroke="#B8C6DE" stroke-width="3" fill="none"/><path class="page" d="M120 180q20-12 42-6v32q-22-6-42 6z" fill="#EAF0FA"/></g>`,
-   pencil:`<g class="pen"><g transform="rotate(38 176 172)"><rect x="168" y="118" width="16" height="62" fill="#FFC93C"/><rect x="168" y="110" width="16" height="10" rx="3" fill="${FX.red}"/><path d="M168 180h16l-8 16z" fill="#F6DDB5"/><path d="M173 190h6l-3 6z" fill="${FX.ink}"/></g></g>`,
-   mic:`<g transform="translate(-66 -4)"><path d="M134 182v36" stroke="${FX.ink}" stroke-width="6"/><path d="M116 220h36" stroke="${FX.ink}" stroke-width="7" stroke-linecap="round"/><g transform="rotate(-18 131 150)"><rect x="124" y="146" width="14" height="34" rx="6" fill="${FX.ink}"/><circle cx="131" cy="140" r="12" fill="#8FA3C4"/><path d="M121 136h20M121 142h20" stroke="#5D7196" stroke-width="2.500"/></g></g>`,
-   music:`<g><path d="M66 84q2-52 54-52t54 52" fill="none" stroke="${FX.red}" stroke-width="9"/><rect x="54" y="76" width="20" height="36" rx="10" fill="${FX.navy}"/><rect x="166" y="76" width="20" height="36" rx="10" fill="${FX.navy}"/></g>`,
-   search:`<g class="lens"><circle cx="190" cy="108" r="21" fill="rgba(190,220,255,.55)" stroke="${FX.navy}" stroke-width="7"/><path d="M178 125l-7 12" stroke="${FX.navy}" stroke-width="9" stroke-linecap="round"/></g>`,
-   trophy:`<g class="cup"><g transform="translate(0 -24)"><path d="M96 66h48v14q0 26-24 26t-24-26z" transform="translate(0 -38)" fill="#FFC93C" stroke="#D99A00" stroke-width="3"/><path d="M96 34q-15 0-13 11t15 9M144 34q15 0 13 11t-15 9" fill="none" stroke="#D99A00" stroke-width="4"/><path d="M116 67h8v13h-8zM106 80h28v7h-28z" fill="#D99A00"/></g></g>`,
-   skate:`<g><rect x="66" y="216" width="108" height="9" rx="4.500" fill="${FX.red}"/><g class="wheel"><circle cx="86" cy="231" r="7" fill="${FX.ink}"/><path d="M82 231h8" stroke="#fff" stroke-width="2"/></g><g class="wheel"><circle cx="154" cy="231" r="7" fill="${FX.ink}"/><path d="M150 231h8" stroke="#fff" stroke-width="2"/></g></g>`,
-   rocket:''}[pose]||'';
-  const glasses=pose==='book'&&gear!=='shades'?`<g fill="rgba(255,255,255,.35)" stroke="${FX.red}" stroke-width="4"><circle cx="97" cy="91" r="16"/><circle cx="143" cy="91" r="16"/><path d="M113 90q7-5 14 0" fill="none"/></g>`:'';
-  return `<svg class="fox p-${pose}" viewBox="0 0 240 244" aria-hidden="true">
-   ${pose==='rocket'?`<g class="ship"><g class="flame"><path d="M98 222q22 46 44 0z" fill="#FFC93C"/><path d="M108 222q12 27 24 0z" fill="${FX.red}"/></g></g>`:pose==='skate'?'':'<ellipse class="shade" cx="120" cy="226" rx="54" ry="8" fill="rgba(10,41,88,.16)"/>'}
-   <g class="whole">
-    <g class="tail"><path d="M150 198q54 8 58-34q2-22-14-30q-4 26-20 34q-18 8-28 12z" fill="${FX.ear}"/><path d="M208 164q2-22-14-30q-3 16-9 23q10 9 23 7z" fill="${FX.cream}"/></g>
-    ${pose==='rocket'?`<path d="M82 176h76l12 48H70z" fill="#fff" stroke="${FX.navy}" stroke-width="4"/><path d="M70 200l-22 28h24zM170 200l22 28h-24z" fill="${FX.red}"/>`:`<path d="M100 196v22M140 196v22" stroke="${FX.ear}" stroke-width="19" stroke-linecap="round"/><path d="M96 222h9M135 222h9" stroke="${FX.cream}" stroke-width="9" stroke-linecap="round"/>`}
-    <path d="M84 164q0-32 36-32t36 32v22q0 20-20 20h-32q-20 0-20-20z" fill="${FX.navy}"/><path d="M104 206v-14q0-8 8-8h16q8 0 8 8v14z" fill="#123A7A"/>
-    ${pose==='book'||pose==='tea'?'':arm('L',A[0],A[1],A[2])}
-    <g class="head">
-      <g class="earL"><path d="M74 76L42 8q46 10 64 50z" fill="${FX.ear}"/><path d="M78 66L56 21q28 9 40 36z" fill="${FX.pink}"/></g>
-      <g class="earR"><path d="M166 76l32-68q-46 10-64 50z" fill="${FX.ear}"/><path d="M162 66l22-45q-28 9-40 36z" fill="${FX.pink}"/></g>
-      <path d="M58 92q0-46 62-46t62 46q0 26-26 40q-18 10-36 10t-36-10q-26-14-26-40z" fill="${FX.fur}"/>
-      <path d="M63 104q22-14 38 2q12 10 19-6q7 16 19 6q16-16 38-2q-6 18-21 27q-18 11-36 11t-36-11q-15-9-21-27z" fill="${FX.cream}"/>
-      <circle cx="80" cy="108" r="7" fill="${FX.pink}" opacity=".55"/><circle cx="160" cy="108" r="7" fill="${FX.pink}" opacity=".55"/>
-      ${eyes}<path d="M112 101q8-5 16 0q-2 9-8 9t-8-9z" fill="${FX.ink}"/>${mouth}${glasses}${pose==='music'?P:''}${GEAR[gear]||''}</g>
-    <path d="M84 138q36 17 72 0l4 12q-40 18-80 0z" fill="${FX.red}"/><path class="scarf" d="M142 148l14 28-15 4-8-28z" fill="#C30F24"/>
-    ${pose==='book'||pose==='tea'?P+arm('L',A[0],A[1],A[2]):''}${arm('R',A[3],A[4],A[5])}${['pencil','search','trophy','skate','mic'].includes(pose)?P:''}
-   </g></svg>`;
-}
-const BG={
-  dunes:`<div class="sun"></div><svg class="pyr" viewBox="0 0 800 160" preserveAspectRatio="xMidYMax slice"><g class="slide"><path d="M60 160L170 40l110 120zM240 160l70-80 74 80zM860 160L970 40l110 120zM1040 160l70-80 74 80z" fill="#E9B36A"/><path d="M170 40l110 120H190zM310 80l74 80h-60zM970 40l110 120h-90zM1110 80l74 80h-60z" fill="#D79A4C"/></g><path d="M0 140q200-30 400 0t400 0v20H0z" fill="#F4CD8E"/></svg>`,
-  stars:`<div class="stars">${Array.from({length:26},(_,i)=>`<i style="left:${(i*37)%100}%;animation-delay:${-(i*.23).toFixed(2)}s;animation-duration:${1.1+(i%5)*.35}s"></i>`).join('')}</div>`,
-  stage:'<div class="beam a"></div><div class="beam b"></div><div class="waves"><i></i><i></i><i></i></div>',
-  notes:'<div class="notes"><i>♪</i><i>♫</i><i>♪</i><i>♬</i></div>',
-  paper:'<svg class="lines" viewBox="0 0 800 200" preserveAspectRatio="none"><path class="ink" d="M40 60q40-30 70 0t70 0t70 0M40 110q30-30 60 0t60 0t60 0t60 0" /></svg>',
-  plain:''
-};
+/* Eto, the ETOS mascot: 3D model for most scenes, the student model for teaching parts. */
+const HEADIMG='data:image/webp;base64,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';
+const PLACE={skate:'snow',book:'nile',music:'london',pencil:'airport',mic:'stage',rocket:'space',tea:'bazaar',hello:'pyramids'}, CUT={wave:'wave',search:'search',cheer:'trophy',trophy:'trophy',teach:'teach',student:'student'};
+const etoImg=(n,cls)=>`<img class="${cls||'eto'}" src="img/e_${n}.webp" alt="" aria-hidden="true" height="520">`;
 const CONF=()=>`<div class="conf">${Array.from({length:34},(_,i)=>`<i style="left:${(i*29+7)%100}%;background:${['#E8132B','#FFC93C','#0A2958','#3BA776','#7FB2FF'][i%5]};animation-delay:${(i%9)*.09}s;--x:${((i*53)%80)-40}px;--r:${(i*97)%720}deg"></i>`).join('')}</div>`;
-const scene=(pose,bg,conf,gear)=>`<div class="scene b-${bg}">${BG[bg]||''}<div class="act a-${pose}">${fox(pose,gear)}</div>${conf?CONF():''}</div>`;
+const scene=(pose,bg,conf)=>PLACE[pose]?`<div class="scene place"><img src="img/p_${PLACE[pose]}.webp" alt="" width="500" height="564">${conf?CONF():''}</div>`:`<div class="scene cutout"><div class="act">${etoImg(CUT[pose]||'wave')}</div>${conf?CONF():''}</div>`;
 
 /* Small sounds. Quiet, and off while the learner listens or speaks. */
 let MUTE=false; try{ MUTE=localStorage.getItem('etos_mute')==='1'; }catch(_){}
@@ -1071,26 +1031,27 @@ const FACTS=['كلمة <b class="en">sugar</b> أصلها عربي: سُكّر.'
 const NODES=[['G','Grammar'],['V','Vocabulary'],['R','Reading'],['T','Listening'],['W','Writing'],['S','Speaking']];
 function mapHtml(to){
   const list=NODES.filter(n=>n[0]!=='T'||S.listenOK!==false), at=list.findIndex(n=>n[0]===to), pos=i=>((i+.5)/list.length*100).toFixed(1);
-  return `<div class="map"><div class="road"><u style="width:${pos(Math.max(0,at))}%"></u></div>${list.map((n,i)=>`<div class="nd ${i<at?'ok':i===at?'now':''}" style="left:${pos(i)}%"><i>${i<at?'✓':i+1}</i><span>${n[1]}</span></div>`).join('')}<div class="hop" style="--a:${pos(Math.max(0,at-1))}%;--b:${pos(Math.max(0,at))}%">${foxHead(S.gear)}</div></div>`;
+  return `<div class="map"><div class="road"><u style="width:${pos(Math.max(0,at))}%"></u></div>${list.map((n,i)=>`<div class="nd ${i<at?'ok':i===at?'now':''}" style="left:${pos(i)}%"><i>${i<at?'✓':i+1}</i><span>${n[1]}</span></div>`).join('')}<div class="hop" style="--a:${pos(Math.max(0,at-1))}%;--b:${pos(Math.max(0,at))}%">${foxHead()}</div></div>`;
 }
-const foxHead=gear=>`<svg viewBox="36 0 168 146" aria-hidden="true"><path d="M74 76L42 8q46 10 64 50zM166 76l32-68q-46 10-64 50z" fill="${FX.ear}"/><path d="M58 92q0-46 62-46t62 46q0 26-26 40q-18 10-36 10t-36-10q-26-14-26-40z" fill="${FX.fur}"/><path d="M63 104q22-14 38 2q12 10 19-6q7 16 19 6q16-16 38-2q-6 18-21 27q-18 11-36 11t-36-11q-15-9-21-27z" fill="${FX.cream}"/><ellipse cx="97" cy="90" rx="8" ry="11" fill="${FX.ink}"/><ellipse cx="143" cy="90" rx="8" ry="11" fill="${FX.ink}"/><path d="M112 101q8-5 16 0q-2 9-8 9t-8-9z" fill="${FX.ink}"/>${GEAR[gear]||''}</svg>`;
+const foxHead=()=>`<svg viewBox="0 0 190 156" aria-hidden="true"><image href="${HEADIMG}" width="190" height="156"/></svg>`;
 /* A short animated stop between questions. The next question is already saved, so a refresh loses nothing. */
+const preImg=()=>['p_pyramids','p_snow','p_nile','p_london','p_airport','p_stage','p_space','p_bazaar','e_search','e_trophy','e_teach','e_student'].forEach((n,i)=>setTimeout(()=>{ new Image().src='img/'+n+'.webp'; },i*(LOW?1500:250)));
 function brk(o,then){
-  stopSound(); sfx('win'); document.querySelectorAll('.peek').forEach(x=>x.remove()); const f=o.fact===false?'':FACTS[(S.factN=(S.factN==null?Math.floor(Math.random()*FACTS.length):S.factN+1))%FACTS.length]; if(o.gear!=null) S.gear=o.gear; save();
-  app.innerHTML=`<main class="wrap view" style="padding-top:18px"><div class="card stop center">${scene(o.pose,o.bg,o.conf,o.gear)}${o.win?`<div><span class="won">إيتو كسب: ${o.win}</span></div>`:''}<h2 class="h">${o.t}</h2><p class="lead">${o.p}</p>${o.map?mapHtml(o.map):''}${f?`<p class="fact"><b>على فكرة:</b> ${f}</p>`:''}<button class="btn block" id="goon">${o.b||'كمّل ←'}</button></div></main>`;
+  stopSound(); sfx('win'); document.querySelectorAll('.peek').forEach(x=>x.remove()); const f=o.fact===false?'':FACTS[(S.factN=(S.factN==null?Math.floor(Math.random()*FACTS.length):S.factN+1))%FACTS.length]; save();
+  app.innerHTML=`<main class="wrap view" style="padding-top:18px"><div class="card stop center">${scene(o.pose,o.bg,o.conf)}${o.win?`<div><span class="won">📍 إيتو وصل: ${o.win}</span></div>`:''}<h2 class="h">${o.t}</h2><p class="lead">${o.p}</p>${o.map?mapHtml(o.map):''}${f?`<p class="fact"><b>على فكرة:</b> ${f}</p>`:''}<button class="btn block" id="goon">${o.b||'كمّل ←'}</button></div></main>`;
   window.scrollTo({top:0}); document.getElementById('goon').addEventListener('click',()=>{ sfx('next'); then(); });
 }
 const INTRO_S={
-  G:{pose:'wave',bg:'dunes',t:'أهلًا! أنا إيتو، وهكون معاك لحد الآخر',p:'هنعدّي على 6 محطات مع بعض. أول محطة: <b class="en">Grammar</b>. النقط بتزيد على كل إجابة، صح أو غلط، فجاوب براحتك.',b:'يلا بينا ←',fact:false},
-  V:{pose:'skate',bg:'dunes',t:'أول محطة خلصت!',p:'المحطة الجاية <b class="en">Vocabulary</b>. كلمات وبس، بتعدّي بسرعة.',conf:1,gear:'shades',win:'نضارة شمس'},
-  R:{pose:'book',bg:'plain',t:'محطتين ورا بعض، عاش!',p:'دلوقتي <b class="en">Reading</b>. نصوص قصيرة، اقرا براحتك.',gear:'grad',win:'قبعة تخرّج'},
-  T:{pose:'music',bg:'notes',t:'نص الطريق وراك!',p:'المحطة الجاية <b class="en">Listening</b>. البس السماعة، وكل مقطع تقدر تسمعه مرتين.',conf:1,gear:'',win:'سماعات'},
-  W:{pose:'pencil',bg:'paper',t:'خلّصت كل أسئلة الاختيارات!',p:'دورك تكتب. <b>اكتب على قد ما تقدر</b>، حتى لو مش متأكد. كل ما تكتب أكتر، مستواك يطلع أدق.',b:'جاهز أكتب ←',conf:1,gear:'beret',win:'بيريه الكُتّاب'},
-  S:{pose:'mic',bg:'stage',t:'آخر محطة: المسرح ليك!',p:'10 تسجيلات <b class="en">Speaking</b> صغيرة: تقرا جمل، توصف صور، وتدردش معايا. الغلط مسموح.',b:'جاهز أتكلم ←',conf:1,gear:'cap',win:'كاب النجوم'}
+  G:{pose:'hello',bg:'dunes',win:'الأهرامات',t:'أهلًا! أنا إيتو، وهكون معاك لحد الآخر',p:'هنعدّي على 6 محطات مع بعض. أول محطة: <b class="en">Grammar</b>. النقط بتزيد على كل إجابة، صح أو غلط، فجاوب براحتك.',b:'يلا بينا ←',fact:false},
+  V:{pose:'skate',bg:'dunes',t:'أول محطة خلصت!',p:'المحطة الجاية <b class="en">Vocabulary</b>. كلمات وبس، بتعدّي بسرعة.',conf:1,win:'الجبال'},
+  R:{pose:'book',bg:'plain',t:'محطتين ورا بعض، عاش!',p:'دلوقتي <b class="en">Reading</b>. نصوص قصيرة، اقرا براحتك.',win:'النيل'},
+  T:{pose:'music',bg:'notes',t:'نص الطريق وراك!',p:'المحطة الجاية <b class="en">Listening</b>. البس السماعة، وكل مقطع تقدر تسمعه مرتين.',conf:1,win:'لندن'},
+  W:{pose:'pencil',bg:'paper',t:'خلّصت كل أسئلة الاختيارات!',p:'دورك تكتب. <b>اكتب على قد ما تقدر</b>، حتى لو مش متأكد. كل ما تكتب أكتر، مستواك يطلع أدق.',b:'جاهز أكتب ←',conf:1,win:'المطار'},
+  S:{pose:'mic',bg:'stage',t:'آخر محطة: المسرح ليك!',p:'10 تسجيلات <b class="en">Speaking</b> صغيرة: تقرا جمل، توصف صور، وتدردش معايا. الغلط مسموح.',b:'جاهز أتكلم ←',conf:1,win:'المسرح'}
 };
 const MID=[{pose:'cheer',bg:'plain',t:'ماشي زي الفل!',p:'كل إجابة بتقربنا من مستواك الحقيقي.',conf:1},{pose:'tea',bg:'plain',t:'خد نفس، وشاي على السريع',p:'مفيش تايمر على الأسئلة. كمّل وقت ما تحب.'},{pose:'rocket',bg:'stars',t:'طالع لفوق!',p:'فاضل حاجة بسيطة وتعرف مستواك.'}];
 const PEEK=['كمّل كده!','سؤال كمان وخلاص!','جاوب بإحساسك','مركّز؟ جامد!','إنت أسرع من غيرك؟','مش عارف؟ عادي، دوسها','واحدة واحدة'];
-function peek(txt){ const d=document.createElement('div'); d.className='peek'; d.setAttribute('aria-hidden','true'); d.innerHTML=`<span>${txt||pick(PEEK)}</span>${foxHead(S.gear)}`; document.body.appendChild(d); setTimeout(()=>d.remove(),2600); }
+function peek(txt){ const d=document.createElement('div'); d.className='peek'; d.setAttribute('aria-hidden','true'); d.innerHTML=`<span>${txt||pick(PEEK)}</span>${foxHead()}`; document.body.appendChild(d); setTimeout(()=>d.remove(),2600); }
 
 /* ---------- Question shapes: C choose, P choose the picture, O order the words, M tap the wrong word, D type what you hear ---------- */
 const GUESS={C:.25,P:.25,O:.03,M:.15,D:.02};
@@ -1141,7 +1102,7 @@ function prog(part){
     return `<i class="${part===i?'on':''} ${skip?'skip':''}"><u style="width:${Math.round(v*100)}%"></u></i>`;
   }).join('');
   const tot=cols.reduce((a,b)=>a+b,0), here=part<4?done(parts[part]):part===4?.4:(S.spIdx+.2)/sn, at=((cols.slice(0,part).reduce((a,b)=>a+b,0)+cols[part]*here)/tot*100).toFixed(1);
-  progEl.innerHTML=`<div class="prog"><div class="in"><div class="bars" style="grid-template-columns:${cols.map(c=>c+'fr').join(' ')}">${bars}<div class="runner" style="left:${at}%">${foxHead(S.gear)}</div></div><div class="lab"><span>Part ${part+1} of 6 · ${SKN[parts[part]]}</span><span class="xpb" title="نقط المجهود">★ <span id="xp">${S.xp||0}</span></span></div></div></div>`;
+  progEl.innerHTML=`<div class="prog"><div class="in"><div class="bars" style="grid-template-columns:${cols.map(c=>c+'fr').join(' ')}">${bars}<div class="runner" style="left:${at}%">${foxHead()}</div></div><div class="lab"><span>Part ${part+1} of 6 · ${SKN[parts[part]]}</span><span class="xpb" title="نقط المجهود">★ <span id="xp">${S.xp||0}</span></span></div></div></div>`;
 }
 
 /* ---------- Start ---------- */
@@ -1157,7 +1118,7 @@ function viewStart(){
     <span class="kicker">Free placement test</span>
     <h1 class="display">Find your <em>exact</em> English level.</h1>
     <p class="sub">اختبار مجاني من ETOS بيقيس 6 مهارات. في 15 لـ 20 دقيقة هتعرف مستواك بالظبط، من A1.1 لحد B2.3.</p>
-    <div class="stairs" aria-hidden="true">${steps}</div>
+    <div class="stairs hs" aria-hidden="true">${etoImg("wave","heto")}${steps}</div>
     <div class="groups" aria-hidden="true"><span>A1</span><span>A2</span><span>B1</span><span>B2</span></div>
   </div></section>
   <main class="wrap"><form class="card lift view" id="f" novalidate>
@@ -1202,7 +1163,7 @@ function normPhone(raw){
 
 /* ---------- Check: sound first, then microphone (required) ---------- */
 function viewCheck(){
-  preloadAll();
+  preloadAll(); preImg();
   progEl.innerHTML='';
   const heard=S.listenOK===true;
   app.innerHTML=`<main class="wrap view" style="padding-top:18px"><div class="card">
@@ -1324,7 +1285,7 @@ function viewWriting(){
   app.innerHTML=`<main class="wrap view" style="padding-top:18px"><div class="card">
     <div class="qmeta"><span class="chip">Writing</span><span class="clock" id="wt"></span></div>
     <h2 class="qtext en">${esc(S.wPrompt)}</h2>
-    <div class="tip">${foxHead(S.gear)}<span id="wh">اكتب على قد ما تقدر. الكتابة القليلة ممكن تطلّع مستوى أقل من مستواك الحقيقي.</span></div>
+    <div class="tip">${foxHead()}<span id="wh">اكتب على قد ما تقدر. الكتابة القليلة ممكن تطلّع مستوى أقل من مستواك الحقيقي.</span></div>
     <textarea class="w" id="w" placeholder="Write here... The timer starts when you start typing." spellcheck="false" autocapitalize="sentences" autocomplete="off"></textarea>
     <div class="wc" id="wc"><span id="wn">0 words</span><div class="meter"><u id="wm"></u></div><span>100+</span></div>
     <div id="wask"></div>
@@ -1472,8 +1433,8 @@ function viewSpeaking(){
   const next=()=>{ REC.abort(); VOX.cancel(); const j=S.spIdx+1; S.miss=0;
     if(j>=N){ go('goal'); return; }
     S.spIdx=j; save(); const a=S.tasks[j]; stopSound();
-    if(a.k==='pic'&&j===3) brk(Object.assign({fact:false},MID[2],{t:'سخّنت خلاص!',p:'الجاي ممتع: هتشوف صورة وتحكي عنها.',gear:S.gear}),()=>go('speaking'));
-    else if(a.k==='chat'&&a.n===0) brk({pose:'tea',bg:'plain',gear:S.gear,t:'آخر حاجة: دردشة مع إيتو',p:'هسألك 3 أسئلة بالإنجليزي، ورد عليا بصوتك. السؤال الجاي بيبقى على حسب كلامك.',b:'يلا ندردش ←',fact:false},()=>go('speaking'));
+    if(a.k==='pic'&&j===3) brk(Object.assign({fact:false},MID[2],{win:'الفضاء',t:'سخّنت خلاص!',p:'الجاي ممتع: هتشوف صورة وتحكي عنها.'}),()=>go('speaking'));
+    else if(a.k==='chat'&&a.n===0) brk({pose:'tea',bg:'plain',win:'خان الخليلي',t:'آخر حاجة: دردشة مع إيتو',p:'هسألك 3 أسئلة بالإنجليزي، ورد عليا بصوتك. السؤال الجاي بيبقى على حسب كلامك.',b:'يلا ندردش ←',fact:false},()=>go('speaking'));
     else { go('speaking'); if(j%3===2) peek(); } };
   cont.addEventListener('click',()=>{ if(!S.sp[i]) return; addXp(20); next(); });
   /* Skipping is allowed at any point, and the reason decides how it counts. */
@@ -1483,8 +1444,8 @@ function viewSpeaking(){
     $('k1').addEventListener('click',()=>skipTo('idk')); $('k2').addEventListener('click',()=>skipTo('idk',true)); $('k3').addEventListener('click',()=>skipTo('now',true)); b.scrollIntoView({block:'nearest'}); });
 }
 function chatLog(i,now){
-  const out=[]; for(let j=0;j<i;j++) if(S.tasks[j].k==='chat'){ const x=S.sp[j]; out.push(`<div class="bb e">${foxHead(S.gear)}<p class="en">${esc(S.tasks[j].p||'')}</p></div><div class="bb m"><p class="en">${x&&x.text?esc(x.text):x&&x.skip?'...':'🎤'}</p></div>`); }
-  return `<div class="chat">${out.join('')}<div class="bb e">${foxHead(S.gear)}<p class="en" id="eq">${now}</p>${/^<i/.test(now)?'':`<button type="button" id="ep" aria-label="Play question">${PLAYSVG}</button>`}</div></div>`;
+  const out=[]; for(let j=0;j<i;j++) if(S.tasks[j].k==='chat'){ const x=S.sp[j]; out.push(`<div class="bb e">${foxHead()}<p class="en">${esc(S.tasks[j].p||'')}</p></div><div class="bb m"><p class="en">${x&&x.text?esc(x.text):x&&x.skip?'...':'🎤'}</p></div>`); }
+  return `<div class="chat">${out.join('')}<div class="bb e">${foxHead()}<p class="en" id="eq">${now}</p>${/^<i/.test(now)?'':`<button type="button" id="ep" aria-label="Play question">${PLAYSVG}</button>`}</div></div>`;
 }
 /* Chat turns are one conversation, so they are read together. */
 function speakingScore(sp){
@@ -1621,7 +1582,7 @@ async function storyCard(r){
   x.textAlign='center'; x.fillStyle='#fff'; x.font=F(700,54); x.direction='rtl'; x.fillText('عملت اختبار ETOS',W/2,330); x.font=F(600,44); x.globalAlpha=.8; x.fillText('وده مستوايا في الإنجليزي',W/2,405); x.globalAlpha=1;
   x.direction='ltr'; x.font=F(800,330); x.fillText(LV(r.final),W/2,720); x.font=F(700,60); x.fillStyle='#FFC93C'; x.fillText(BAND(r.final),W/2,815);
   x.fillStyle='#DCE9FF'; x.beginPath(); x.arc(W/2,1215,325,0,7); x.fill();
-  const svg=fox('cheer','crown').replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" width="720" height="732" '); try{ const f=await img('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)); x.drawImage(f,W/2-300,905,600,610); }catch(_){}
+  try{ const f=await img('img/e_trophy.webp'); const h=640,w=f.width*h/f.height; x.drawImage(f,W/2-w/2,890,w,h); }catch(_){}
   x.fillStyle='#fff'; x.beginPath(); x.roundRect?x.roundRect(110,1570,W-220,190,40):x.rect(110,1570,W-220,190); x.fill(); x.fillStyle='#0A2958'; x.direction='rtl'; x.font=F(800,56); x.fillText('وإنت مستواك كام؟',W/2,1650); x.direction='ltr'; x.font=F(700,42); x.fillStyle='#E8132B'; x.fillText('etos-academy.github.io',W/2,1722);
   try{ const l=await img(document.querySelector('.top img').src); const h=74,w=l.width*h/l.height; x.drawImage(l,60,80,w,h); }catch(_){}
   return new Promise(ok=>c.toBlob(ok,'image/png'));
@@ -1639,7 +1600,7 @@ const TIMES=[['Weekdays, evening (7 to 10)','وسط الأسبوع بالليل 
 function viewGoal(){
   progEl.innerHTML=''; S.goal=S.goal||[]; S.times=S.times||[];
   const grp=(id,list,sel)=>`<div class="pills" id="${id}">${list.map(([k,t])=>`<button type="button" class="pillb ${sel.includes(k)?'on':''}" data-v="${esc(k)}" aria-pressed="${sel.includes(k)}">${t}</button>`).join('')}</div>`;
-  app.innerHTML=`<main class="wrap view" style="padding-top:18px"><div class="card">${scene('wave','dunes')}
+  app.innerHTML=`<main class="wrap view" style="padding-top:18px"><div class="card">${scene('wave','plain')}
     <h2 class="h">سؤالين ونطلّع النتيجة</h2><p class="lead">عشان نرشحلك المجموعة والميعاد المناسبين. تقدر تختار أكتر من حاجة.</p>
     <h4 class="q4">عايز الإنجليزي ليه؟</h4>${grp('gl',GOALS,S.goal)}<h4 class="q4">إيه المواعيد اللي تناسبك للكورس؟</h4>${grp('tm',TIMES,S.times)}
     <button class="btn block" id="gx" style="margin-top:18px">طلّع نتيجتي ←</button></div></main>`;
@@ -1754,7 +1715,7 @@ function viewGate(){
   const href=waLink(waText());
   app.innerHTML=`<main class="wrap view" style="padding-top:24px"><div class="card center">
     <h2 class="h">نتيجتك جاهزة، ${esc(S.form.name.split(' ')[0])}</h2>
-    ${scene('cheer','plain',1,'crown')}
+    ${scene('trophy','plain',1)}
     <p class="lead">ابعت نتيجتك لأكاديمية ETOS على واتساب، وهتشوف مستواك والتفاصيل هنا على طول. الرسالة جاهزة، بتدوس إرسال بس.</p>
     <a class="btn block" id="send" href="${href}" target="_blank" rel="noopener">ابعت النتيجة واعرف مستواك ←</a>
     <p class="note">هتتبعت: بياناتك ومستواك في كل مهارة.</p>
@@ -1795,7 +1756,7 @@ function viewResult(){
       ${r.note?`<p class="note">${esc(r.note)}</p>`:''}
     </section>
     ${beforeAfter(r)}
-    <section class="card sec"><h3>${(r.mk||[]).length?`${['','غلطة تصلّحها','غلطتين تصلّحهم','3 غلطات تصلّحهم'][r.mk.length]} من دلوقتي`:'غلطاتك'}</h3>
+    <section class="card sec"><div class="hd"><h3>${(r.mk||[]).length?`${['','غلطة تصلّحها','غلطتين تصلّحهم','3 غلطات تصلّحهم'][r.mk.length]} من دلوقتي`:'غلطاتك'}</h3>${etoImg("teach","stand")}</div>
       ${(r.mk||[]).length?r.mk.map(m=>`<div class="mk"><span class="src">${m.src==='W'?'من كتابتك':'من كلامك'}</span>${m.ar?`<p class="bad">${m.bad}</p><p class="good">${m.good}</p>`:`<p class="bad en"><s>${esc(m.bad)}</s></p><p class="good en">${esc(m.good)}</p>`}<p class="wy">${m.why}</p></div>`).join('')+(r.mk.some(m=>m.src==='S')?'<p class="note">كلامك اتكتب أوتوماتيك، فلو ما قلتش الجملة دي كده، سيبها.</p>':'')+'<p class="note">دي مراجعة سريعة لأشهر الغلطات، والمدرس هيراجع الباقي معاك.</p>':`<p class="note" style="margin-top:0">${r.wn<15?'كتبت كلام قليل، فما قدرناش نطلّع غلطات منه.':'ما لقيناش غلطة من الغلطات المشهورة في كلامك. ده فحص سريع، والمدرس هيراجع كتابتك كاملة معاك.'}</p>`}
     </section>
     <section class="card sec"><h3>خطة إيتو لـ 7 أيام <span class="pill">10 دقايق في اليوم</span></h3>
@@ -1807,7 +1768,7 @@ function viewResult(){
       <button class="btn navy block" id="stc">كارت الستوري بتاعي</button><div style="height:10px"></div>
       <a class="btn ghost block" id="chal" href="https://wa.me/?text=${encodeURIComponent('أنا طلعت '+LV(L)+' في اختبار الإنجليزي بتاع ETOS. وإنت مستواك كام؟\nالاختبار مجاني: '+SITE+'?from=friend')}" target="_blank" rel="noopener">ابعت التحدي على واتساب</a><div class="toast" id="ts" aria-live="polite"></div>
     </section>
-    <section class="card sec"><h3>في ETOS هتدرس إيه وهتخرج بإيه</h3>
+    <section class="card sec">${etoImg("student","side")}<h3>في ETOS هتدرس إيه وهتخرج بإيه</h3>
       <p class="note" style="margin-top:0">وحدتك: <b class="en" style="display:inline-block">ETOS ${LV(L)}</b></p>
       <div class="two"><div><h4>هتدرس</h4><ul class="lst">${U.st.map(x=>`<li>${x}</li>`).join('')}</ul></div>
       <div><h4>هتخرج من الوحدة وإنت قادر</h4><ul class="lst">${U.out.map(x=>`<li>${x}</li>`).join('')}${L<12?`<li>تبقى جاهز لمستوى <span class="en" style="display:inline-block">${LV(nextL)}</span></li>`:''}</ul></div></div>
