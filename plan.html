@@ -1,0 +1,22 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>خطة الـ 7 أيام | ETOS</title><style>body{margin:0;font-family:Tahoma,'Segoe UI',Arial,sans-serif;background:#EDF1F8;color:#0B1B33;line-height:1.8}main{max-width:560px;margin:24px auto;padding:0 16px}.c{background:#fff;border-radius:18px;padding:20px;box-shadow:0 8px 24px rgba(10,41,88,.08)}h1{font-size:21px;color:#0A2958;margin:0 0 4px}p{margin:0 0 14px;color:#5A6B86}pre{white-space:pre-wrap;font:inherit;background:#F4F7FC;border-radius:12px;padding:14px;margin:0 0 16px}.b{display:block;width:100%;box-sizing:border-box;border:0;border-radius:12px;padding:14px;font:700 17px Tahoma,Arial;text-align:center;text-decoration:none;cursor:pointer;background:#1E7F54;color:#fff;margin-top:10px}.b.s{background:#fff;color:#0A2958;border:2px solid #0A2958}</style></head><body><main><div class="c" id="c"></div></main><script>
+/* For the ETOS team. Opened from the "Send plan" column: plan.html#phone/level/skill */
+const PLAN7={
+ G:['اكتب 5 جمل عن يومك في المضارع البسيط، وركز على الـ s مع he وshe.','اكتب 5 جمل عن امبارح، وراجع الأفعال الشاذة: went, saw, took, bought, had.','خد 3 صور من موبايلك، واوصف كل واحدة بـ is / are + ing.','اكتب 5 جمل مقارنة بين حاجتين عندك: cheaper, better, more useful.','اكتب 5 خطط للأسبوع الجاي بـ going to وwill.','اكتب 4 جمل بـ if: لو معاك وقت أكتر، هتعمل إيه؟','ارجع لجمل الأسبوع كله وصحح 5 غلطات بنفسك.'],
+ V:['اختار موضوع واحد (الشغل مثلًا) واكتب 10 كلمات منه، كل كلمة في جملة.','ذاكر الـ 10 كلمات من غير ما تبص، وزود 5 جداد.','اسمع أغنية أو فيديو قصير، وطلّع 5 كلمات جديدة.','اتكلم دقيقة عن موضوعك واستخدم 8 من كلماتك.','اتعلم 5 collocations: make a decision, take a break, do research, pay attention, have a chat.','اكتب 6 جمل، وفي كل واحدة كلمة من كلمات الأسبوع.','اختبر نفسك في كل الكلمات، واللي نسيته حطه في الأسبوع الجاي.'],
+ R:['اقرا خبر قصير في 5 دقايق، واكتب جملة واحدة تلخصه.','اقرا نص وخمّن معنى 3 كلمات من السياق قبل ما تدور عليهم.','اقرا وصف منتج أو إعلان، واكتب 3 معلومات منه.','اقرا مقال قصير، واكتب سؤالين إجابتهم فيه.','اقرا نفس المقال بصوت عالي، وسجّل نفسك.','اقرا رأي في موضوع، واكتب إنت موافق ولا لأ وليه.','اختار أحسن نص في الأسبوع واحكيه لصاحبك بالإنجليزي.'],
+ T:['اسمع مقطع دقيقة من غير ترجمة، واكتب الفكرة العامة.','اسمع نفس المقطع تاني، واكتب 5 كلمات سمعتها.','اسمع مقطع جديد وكرر ورا المتكلم جملة جملة.','اسمع 30 ثانية واكتب كل كلمة، وبعدين قارن بالترجمة الإنجليزي.','اتفرج على مشهد من مسلسل بترجمة إنجليزي بس.','اسمع بودكاست قصير للمتعلمين وإنت ماشي.','ارجع لمقطع أول يوم، وشوف فهمت قد إيه زيادة.'],
+ W:['اكتب 5 جمل عن يومك، وكل جملة آخرها نقطة.','اكتب فقرة 50 كلمة عن شغلك أو دراستك.','ضيف لفقرة امبارح: because, so, but, however.','اكتب إيميل قصير لصاحبك عن خروجة.','اكتب رأيك في موضوع في 70 كلمة، وهات سببين.','راجع كل اللي كتبته، وصحح الإملاء والنقط.','اكتب 100 كلمة في 10 دقايق من غير ما توقف.'],
+ S:['عرّف نفسك بصوتك في دقيقة، وسجّلها.','اوصف صورة من موبايلك في 45 ثانية.','احكي عملت إيه امبارح، وركز على الأفعال في الماضي.','اختار سؤال: "إيه أكتر مكان بتحبه؟" وجاوب دقيقة من غير ما تكتب.','كرر ورا فيديو قصير جملة جملة.','اتكلم مع حد 3 دقايق بالإنجليزي بس.','سجّل تعريفك تاني، وقارنه بأول يوم.']
+};
+
+const KEY={Grammar:'G',Vocabulary:'V',Reading:'R',Listening:'T',Writing:'W',Speaking:'S'}, box=document.getElementById('c');
+function show(){
+  const m=/^#(\d{8,15})\/((?:A1|A2|B1|B2)\.[123])\/([A-Z][a-z]+)$/.exec(location.hash), k=m&&KEY[m[3]];
+  if(!k||!PLAN7[k]){ box.innerHTML='<h1>اللينك ده ناقص</h1><p>افتحه من عمود Send plan في الشيت.</p>'; return; }
+  const t='أهلًا بيك 👋\nدي *خطة إيتو لـ 7 أيام* 🦊\nمستواك: '+m[2]+' | التركيز: '+m[3]+'\n10 دقايق في اليوم:\n\n'+PLAN7[k].map((x,i)=>'*يوم '+(i+1)+':* '+x).join('\n')+'\n\nمحتاج مساعدة؟ رد على الرسالة دي.\nETOS Academy';
+  box.innerHTML='<h1>خطة الـ 7 أيام جاهزة للإرسال</h1><p>راجعها، ودوس الزرار. الواتساب هيفتح على شات الشخص والرسالة مكتوبة.</p><pre></pre><a class="b" target="_blank" rel="noopener">افتح الشات وابعت الخطة</a><button class="b s" type="button">انسخ الخطة</button>';
+  box.querySelector('pre').textContent=t; box.querySelector('a').href='https://wa.me/'+m[1]+'?text='+encodeURIComponent(t);
+  box.querySelector('button').onclick=e=>navigator.clipboard.writeText(t).then(()=>{ e.target.textContent='اتنسخت'; });
+}
+addEventListener('hashchange',show); show();
+</script></body></html>
