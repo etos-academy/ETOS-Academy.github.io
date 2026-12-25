@@ -632,7 +632,7 @@ REC.open=function(){
     REC.id++; REC.live=false; REC.opened=Date.now(); REC.wait=setTimeout(REC.open,250); };
   try{ r.start(); }catch(_){ REC.dud++; if(REC.dud>=4) REC.fail('service'); else REC.wait=setTimeout(REC.open,400); }
 };
-REC.retry=function(){ REC.commit(); if(!REC.t0||!REC.first) REC.dud++; REC.id++; clearTimeout(REC.wait); try{ REC.rec&&REC.rec.abort(); }catch(_){} if(REC.dud>=2&&!REC.first){ REC.fail('service'); return; } REC.live=false; REC.opened=Date.now(); REC.wait=setTimeout(REC.open,400); };
+REC.retry=function(){ REC.commit(); if(!REC.live) REC.dud++; REC.id++; clearTimeout(REC.wait); try{ REC.rec&&REC.rec.abort(); }catch(_){} if(REC.dud>=2&&!REC.first){ REC.fail('service'); return; } REC.live=false; REC.opened=Date.now(); REC.wait=setTimeout(REC.open,400); };
 REC.end=function(){ if(!REC.on) return; REC.on=false; clearTimeout(REC.wait); try{ REC.rec&&REC.rec.stop(); }catch(_){} setTimeout(()=>REC.finish(),REC.live?1500:0); };
 REC.close=function(){ REC.done=true; REC.on=false; REC.live=false; REC.id++; clearInterval(REC.tick); clearTimeout(REC.wait); };
 REC.fail=function(kind){ if(REC.done) return; const cb=REC.cb; REC.close(); try{ REC.rec&&REC.rec.abort(); }catch(_){} cb.fail&&cb.fail(kind); };
@@ -845,7 +845,7 @@ function viewWriting(){
   w.addEventListener('paste',e=>{ e.preventDefault(); const o=wh.textContent; wh.textContent='اكتب بنفسك من غير لصق.'; setTimeout(()=>{ wh.textContent=o; },1800); });
   upd();
   const t0=Date.now(); clearInterval(wtimer); wtimer=setInterval(()=>{ const s=Math.floor((Date.now()-t0)/1000), el=document.getElementById('wt'); if(el) el.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); },1000);
-  nx.addEventListener('click',()=>{ S.spIdx=0; S.sp=[null,null,null,null]; S.spPrompts=[]; S.redo={}; S.miss=0; S.recMode=!SR; go('speaking'); });
+  nx.addEventListener('click',()=>{ S.spIdx=0; S.sp=[null,null,null,null]; S.spPrompts=[]; S.redo={}; S.miss=0; S.recFails=0; S.recWhy=SR?'':'browser has no speech support'; S.recMode=!SR; go('speaking'); });
 }
 
 /* ---------- Speaking: 4 tasks, microphone required ---------- */
@@ -900,9 +900,9 @@ function viewSpeaking(){
   const show=r=>{ say_(r.audio?`تمام، اتسجل ${Math.round(r.sec)} ثانية.`:r.text); lock(cont,''); redo.hidden=!!S.redo[i]; };
   const miss=t=>{ S.miss++; S.sp[i]=null; save(); setUI(false); say_(t,true); lock(cont,need); redo.hidden=true; if(!rec) $('altw').hidden=false; };
   const base=()=>({pauses:0,target:i===0?prompt:[0,35,50,60][i],prompt});
-  const toRec=()=>{ REC.abort(); S.recMode=true; save(); viewSpeaking(); };
+  const toRec=why=>{ REC.abort(); S.recMode=true; S.recFails=(S.recFails||0)+1; S.recWhy=why; save(); viewSpeaking(); };
   lock(cont,need); if(S.sp[i]) show(S.sp[i]);
-  $('alt').addEventListener('click',toRec);
+  $('alt').addEventListener('click',()=>toRec('learner chose it'));
   const stopRec=()=>{ if(!METER.on) return; const v=METER.voiced, secs=METER.secs, mr=METER.mr, ch=METER.chunks;
     const okd=v>=(i===0?1:2.5)||(S.miss>=2&&secs>=6);
     if(mr&&okd) mr.onstop=()=>{ try{ const a=document.createElement('audio'); a.controls=true; a.style.width='100%'; a.src=URL.createObjectURL(new Blob(ch,{type:mr.mimeType||'audio/mp4'})); pb.replaceChildren(a); }catch(_){} };
@@ -922,11 +922,11 @@ function viewSpeaking(){
       update(){ const t=REC.text(); if(t) say_(t); }, tick,
       finish(r){ if(wordsOf(r.text)<(i===0?3:5)){ miss('ما سمعناش صوت كفاية. دوس على المايك وجرب تاني بصوت أوضح.'); return; }
         setUI(false); S.sp[i]=Object.assign(base(),{text:r.text,sec:r.sec,conf:r.conf,pauses:r.pauses}); save(); show(S.sp[i]); },
-      fail(k){ if(k==='busy'){ miss('المايك مشغول أو مش متاح. اقفل أي تطبيق بيستخدمه وجرّب تاني.'); return; } S.miss++; toRec(); }
+      fail(k){ if(k==='busy'){ miss('المايك مشغول أو مش متاح. اقفل أي تطبيق بيستخدمه وجرّب تاني.'); return; } S.miss++; toRec('browser could not write the speech'); }
     });
   });
   redo.addEventListener('click',()=>{ S.redo[i]=1; S.sp[i]=null; pb.replaceChildren(); tick(0); say_(idle,true); redo.hidden=true; lock(cont,need); save(); });
-  cont.addEventListener('click',()=>{ if(!S.sp[i]) return; REC.abort(); METER.stop(); if(i<3){ S.spIdx=i+1; go('speaking'); } else go('analyzing'); });
+  cont.addEventListener('click',()=>{ if(!S.sp[i]) return; REC.abort(); METER.stop(); if(i<3){ S.spIdx=i+1; S.miss=0; if(SR&&(S.recFails||0)<2) S.recMode=false; go('speaking'); } else go('analyzing'); });
 }
 
 /* ---------- Analysis ---------- */
@@ -989,7 +989,7 @@ function skipText(){
   if(S.listenOK===false) out.push('Listening: skipped (no sound)');
   for(const x of S.resp) if(x.idk){ n++; c[SKN[x.s]]=(c[SKN[x.s]]||0)+1; }
   if(n) out.push('"I don\'t know": '+n+' ('+Object.keys(c).map(k=>k+' '+c[k]).join(', ')+')');
-  const v=S.sp.filter(x=>x&&x.audio).length; if(v) out.push('Speaking: '+v+' of 4 voice only, not scored');
+  const v=S.sp.filter(x=>x&&x.audio).length; if(v) out.push('Speaking: '+v+' of 4 voice only'+(S.recWhy?' ('+S.recWhy+')':''));
   if(S.noWa) out.push('WhatsApp: result not sent');
   return out.join(' | ');
 }
