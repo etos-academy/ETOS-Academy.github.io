@@ -68,6 +68,10 @@ h1.display em{display:inline-block;line-height:1.05;margin-bottom:.1em;font-styl
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:54px;padding:0 26px;border:0;border-radius:14px;background:var(--red);color:#fff;font-weight:800;font-size:17px;text-decoration:none;transition:transform .12s,box-shadow .12s,background .12s;box-shadow:0 6px 18px rgba(232,19,43,.3)}
 .btn:hover{transform:translateY(-2px);background:#cf0f25}
 .btn:disabled{background:#b9c3d6;box-shadow:none;cursor:not-allowed;transform:none}
+.btn.off{background:#b9c3d6;box-shadow:none}
+.why{color:var(--red);font-weight:700;font-size:14px;margin:10px 0 0;text-align:center}
+.lvl{height:14px;border-radius:7px;background:#e4e9f2;overflow:hidden;margin:0 0 10px;direction:ltr}
+.lvl u{display:block;height:100%;width:0;background:#1E7F54;transition:width .08s}
 .btn.block{width:100%}
 .btn.navy{background:var(--navy);box-shadow:0 6px 18px rgba(10,41,88,.25)}
 .btn.navy:hover{background:var(--deep)}
@@ -327,7 +331,7 @@ const RAW=[
 ['R',12,"What do the policy's defenders suggest?","It was meant as a first step, not a full solution.","It has solved the problem completely.","Local authorities should pay for it.","It should be cancelled.","Critics of the policy contend that it merely shifts the burden onto local authorities, which lack the resources to implement it. Its defenders counter that the policy was never intended as a complete solution, but rather as a first step that would create pressure for further reform."],
 ['R',12,"What can be concluded about the scheme from other cities?","Its effect on congestion is unclear.","It always reduces traffic.","It always increases journey times.","It has never been tried.","Proponents of the scheme maintain that it will reduce congestion, yet the evidence from comparable cities is inconclusive: traffic fell in some areas, but merely shifted to neighbouring districts in others, leaving overall journey times largely unchanged."],
 /* ---- Listening (script is spoken by the browser voice and never shown) ---- */
-['T',1,"Where is Sara from?","Cairo","Alexandria","London","Aswan","Hello, my name is Sara. S, A, R, A. I am from Cairo."],
+['T',1,"Where is Sara from?","Cairo","Alexandria","London","Aswan","Hello, my name is Sara. I am from Cairo."],
 ['T',1,"How old is Omar?","Seven","Seventeen","Six","Eight","This is my brother. His name is Omar. He is seven."],
 ['T',2,"How does the speaker go to work?","By bus","By car","On foot","By train","I get up at half past six. I have breakfast at seven. Then I go to work by bus."],
 ['T',2,"Where is the post office?","Next to the bank","Next to the hospital","On the right","Behind the station","Excuse me, where is the post office? It's next to the bank, on the left."],
@@ -483,7 +487,7 @@ function compose(sk){
 }
 
 /* ---------- State ---------- */
-const fresh=(f)=>({step:'start',form:f||{name:'',email:'',phone:''},consent:false,micOK:false,listenOK:null,voice:'',plan:[],qi:0,asked:[],resp:[],theta:5,cur:null,sel:null,plays:0,extra:0,wPrompt:'',wTarget:0,writing:'',sp:[null,null,null,null],spIdx:0,spPrompts:[],redo:{},result:null});
+const fresh=(f)=>({step:'start',form:f||{name:'',email:'',phone:''},consent:false,micOK:false,listenOK:null,voice:'',plan:[],qi:0,asked:[],resp:[],theta:5,cur:null,sel:null,plays:0,extra:0,miss:0,recMode:false,wPrompt:'',wTarget:0,writing:'',sp:[null,null,null,null],spIdx:0,spPrompts:[],redo:{},result:null});
 let S=fresh();
 const hot=self.claude&&self.claude.hot;
 const app=document.getElementById('app'), progEl=document.getElementById('prog');
@@ -498,43 +502,118 @@ const PLAYSVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7
 const waLink=t=>'https://wa.me/'+CONFIG.whatsapp+(t?'?text='+encodeURIComponent(t):'');
 document.getElementById('cu').href=waLink('Hello ETOS, I have a question about the placement test.');
 
-/* ---------- Speech helpers ---------- */
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-const TTS=!!(window.speechSynthesis&&window.SpeechSynthesisUtterance);
-function voices(){ try{ return speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)); }catch(_){ return []; } }
-function say(text,rate,done){
-  try{
-    speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text); u.rate=rate; u.lang='en-GB';
-    const vs=voices(), v=vs.find(x=>x.name===S.voice)||vs[0]; if(v){ u.voice=v; u.lang=v.lang; }
-    let fin=false; const end=()=>{ if(!fin){ fin=true; done&&done(); } };
-    u.onend=end; u.onerror=end; speechSynthesis.speak(u);
-  }catch(_){ done&&done(); }
+/* ---------- Sound: real audio files, so nothing depends on the phone's own voices ---------- */
+const UA=navigator.userAgent, ANDROID=/Android/i.test(UA), IOS=/iPhone|iPad|iPod/i.test(UA)||(/Macintosh/.test(UA)&&navigator.maxTouchPoints>1);
+const INAPP=/Instagram|FBAN|FBAV|FB_IAB|Messenger|TikTok|musical_ly|BytedanceWebview|Snapchat|Line\/|; wv\)/i.test(UA);
+const PLAYER=new Audio(); PLAYER.preload='auto';
+let playId=0;
+function stopSound(){ playId++; try{ PLAYER.pause(); }catch(_){} }
+/* done(true) when the file played to the end, done(false) when it could not play. */
+function playFile(name,done,started){
+  const me=++playId; let fin=false, went=false, dog=null;
+  const end=ok=>{ if(fin) return; fin=true; clearTimeout(dog); if(me===playId) done(ok); };
+  PLAYER.onended=()=>end(true); PLAYER.onerror=()=>end(false);
+  PLAYER.ontimeupdate=()=>{ if(me===playId&&!went&&PLAYER.currentTime>0){ went=true; started&&started(); clearTimeout(dog); dog=setTimeout(()=>{ if(me===playId) stopSoundQuiet(); end(true); },40000); } };
+  dog=setTimeout(()=>{ if(me===playId) stopSoundQuiet(); end(false); },15000);
+  PLAYER.muted=false; PLAYER.volume=1; PLAYER.src='audio/'+name+'.mp3';
+  try{ const p=PLAYER.play(); if(p&&p.catch) p.catch(()=>end(false)); }catch(_){ end(false); }
 }
-const REC={on:false,rec:null,final:'',interim:'',conf:[],pauses:0,last:0,first:0,t0:0,tick:null,done:true,limit:60,cb:null};
+function stopSoundQuiet(){ try{ PLAYER.pause(); }catch(_){} }
+
+/* ---------- Buttons that are not ready say why, instead of doing nothing ---------- */
+function lock(b,why){ if(!b) return; b.classList.toggle('off',!!why); b.dataset.why=why||''; if(!why&&b.nextElementSibling&&b.nextElementSibling.classList.contains('why')) b.nextElementSibling.remove(); }
+document.addEventListener('click',e=>{
+  const b=e.target.closest&&e.target.closest('.btn.off'); if(!b) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  let m=b.nextElementSibling; if(!m||!m.classList.contains('why')){ m=document.createElement('p'); m.className='why'; m.setAttribute('role','alert'); b.after(m); }
+  m.textContent=b.dataset.why;
+},true);
+
+/* ---------- Microphone: level meter ---------- */
+const MIC_DENIED='المتصفح ما أخدش إذن المايك. '+(IOS?'افتح إعدادات الآيفون ← Safari (أو Chrome) ← Microphone واختار Allow، وارجع جرّب تاني.':'اضغط على العلامة اللي جنب عنوان الصفحة ← Permissions ← Microphone ← Allow، وجرّب تاني.');
+const METER={on:false,id:0,stream:null,ctx:null};
+METER.stop=function(){ METER.id++; METER.on=false; clearInterval(METER.tick); try{ METER.mr&&METER.mr.state!=='inactive'&&METER.mr.stop(); }catch(_){} METER.mr=null; try{ METER.stream&&METER.stream.getTracks().forEach(t=>t.stop()); }catch(_){} METER.stream=null; try{ METER.ctx&&METER.ctx.close().catch(()=>{}); }catch(_){} METER.ctx=null; };
+/* cb.level(0..1, voicedSeconds, seconds), cb.fail(kind). Nothing recorded leaves the phone. */
+METER.begin=async function(cb,keep){
+  METER.stop(); const me=METER.id; METER.on=true; METER.voiced=0; METER.secs=0; METER.chunks=[];
+  const AC=window.AudioContext||window.webkitAudioContext; let ctx=null; try{ ctx=new AC(); ctx.resume&&ctx.resume().catch(()=>{}); }catch(_){}
+  METER.ctx=ctx;
+  let st; try{ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) throw {name:'NoSupport'}; st=await navigator.mediaDevices.getUserMedia({audio:true}); }
+  catch(e){ if(me===METER.id){ METER.stop(); cb.fail(/NotAllowed|Security|Permission/i.test(e.name||'')?'denied':(e.name==='NoSupport'?'support':'busy')); } return; }
+  if(me!==METER.id){ st.getTracks().forEach(t=>t.stop()); return; }
+  METER.stream=st; cb.ready&&cb.ready();
+  let an=null,buf=null; try{ an=ctx.createAnalyser(); an.fftSize=1024; ctx.createMediaStreamSource(st).connect(an); buf=new Uint8Array(an.fftSize); }catch(_){ an=null; }
+  if(keep&&window.MediaRecorder){ try{ const mr=METER.mr=new MediaRecorder(st); mr.ondataavailable=e=>{ if(e.data&&e.data.size) METER.chunks.push(e.data); }; mr.start(1000); }catch(_){ METER.mr=null; } }
+  const t0=Date.now(); let last=t0;
+  METER.tick=setInterval(()=>{ const now=Date.now(), dt=Math.min(.5,(now-last)/1000); last=now; METER.secs=(now-t0)/1000; let v=0;
+    if(an){ if(ctx.state==='suspended') ctx.resume().catch(()=>{}); an.getByteTimeDomainData(buf); let q=0; for(const x of buf){ const d=(x-128)/128; q+=d*d; } v=Math.sqrt(q/buf.length); }
+    if(v>.012) METER.voiced+=dt; cb.level(Math.min(1,v*7),METER.voiced,METER.secs); },80);
+};
+
+/* ---------- Speech to text ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const nw=t=>(t.toLowerCase().match(/[a-z0-9']+/g)||[]);
+/* Android Chrome sends the same sentence several times, each a little longer. Keep the longest once. */
+function addPart(parts,b){
+  b=b.trim(); const y=nw(b); if(!y.length) return parts;
+  if(!parts.length){ parts.push(b); return parts; }
+  const li=parts.length-1, x=nw(parts[li]), m=Math.min(x.length,y.length);
+  let p=0; while(p<m&&x[p]===y[p]) p++;
+  const near=m>=4&&lcsRatio(x.slice(0,m).join(' '),y.slice(0,m).join(' '))>=.8;
+  if((p===m&&(m>=3||y.length>=x.length))||near){ if(y.length>=x.length) parts[li]=b; return parts; }
+  const all=nw(parts.join(' '));
+  for(let k=Math.min(all.length,y.length);k>=3;k--){ if(all.slice(-k).join(' ')===y.slice(0,k).join(' ')){ if(k<y.length) parts.push(b.split(/\s+/).slice(k).join(' ')); return parts; } }
+  parts.push(b); return parts;
+}
+const REC={on:false,id:0,done:true,limit:60};
+REC.text=function(){ let p=REC.parts.slice(); for(const t of REC.now) p=addPart(p,t); return p.join(' ').trim(); };
+REC.commit=function(){ for(const t of REC.now) addPart(REC.parts,t); REC.now=[]; REC.conf.push(...REC.nowConf); REC.nowConf=[]; };
 REC.begin=function(limit,cb){
-  Object.assign(REC,{final:'',interim:'',conf:[],pauses:0,last:0,first:0,limit,cb,done:false,on:true,t0:Date.now()});
-  const r=new SR(); REC.rec=r; r.lang='en-US'; r.continuous=true; r.interimResults=true; r.maxAlternatives=1;
+  Object.assign(REC,{parts:[],now:[],conf:[],nowConf:[],pauses:0,last:0,first:0,t0:0,opened:Date.now(),limit,cb,done:false,on:true,dud:0,quiet:false});
+  clearInterval(REC.tick); clearTimeout(REC.wait);
+  REC.tick=setInterval(()=>{
+    const now=Date.now(); if(!REC.on) return;
+    if(!REC.live&&now-REC.opened>5000){ REC.retry(); return; }
+    if(!REC.t0) return;
+    const s=(now-REC.t0)/1000; REC.cb.tick&&REC.cb.tick(Math.min(limit,s));
+    if(!REC.first&&s>8&&!REC.quiet){ REC.quiet=true; REC.cb.quiet&&REC.cb.quiet(); }
+    if(REC.live&&now-Math.max(REC.last,REC.opened)>12000){ REC.retry(); return; }
+    if(s>=limit) REC.end();
+  },200);
+  REC.open();
+};
+REC.open=function(){
+  if(!REC.on) return; const me=++REC.id; REC.live=false; REC.opened=Date.now(); REC.got=false;
+  let r; try{ r=new SR(); }catch(_){ REC.fail('service'); return; }
+  REC.rec=r; r.lang='en-US'; r.continuous=!ANDROID; r.interimResults=true; r.maxAlternatives=1;
+  const live=()=>{ if(me!==REC.id) return; REC.live=true; if(!REC.t0){ REC.t0=Date.now(); REC.cb.live&&REC.cb.live(); } };
+  r.onstart=live;
   r.onresult=e=>{
-    const now=Date.now(); if(!REC.first) REC.first=now;
-    if(REC.last&&now-REC.last>2500&&(REC.final+REC.interim).trim()) REC.pauses++;
-    REC.last=now; let it='';
-    for(let k=e.resultIndex;k<e.results.length;k++){ const x=e.results[k]; if(x.isFinal){ REC.final+=x[0].transcript+' '; if(x[0].confidence) REC.conf.push(x[0].confidence); } else it+=x[0].transcript; }
-    REC.interim=it; cb.update&&cb.update();
+    if(me!==REC.id||REC.done) return; live();
+    const now=Date.now(); if(!REC.first) REC.first=now; if(REC.last&&now-REC.last>2500) REC.pauses++;
+    REC.last=now; REC.got=true; REC.dud=0;
+    const list=[], cf=[]; for(let k=0;k<e.results.length;k++){ const x=e.results[k]; if(!x||!x[0]) continue; list.push(x[0].transcript||''); if(x.isFinal&&x[0].confidence) cf.push(x[0].confidence); }
+    REC.now=list; REC.nowConf=cf; REC.cb.update&&REC.cb.update();
   };
-  r.onerror=e=>{ if(['not-allowed','service-not-allowed','audio-capture','language-not-supported'].includes(e.error)){ REC.on=false; REC.done=true; clearInterval(REC.tick); cb.fail&&cb.fail(e.error); } };
-  r.onend=()=>{ if(REC.on&&(Date.now()-REC.t0)/1000<REC.limit){ try{ r.start(); }catch(_){} } else REC.finish(); };
-  try{ r.start(); }catch(_){ REC.on=false; REC.done=true; cb.fail&&cb.fail('start'); return; }
-  clearInterval(REC.tick); REC.tick=setInterval(()=>{ const s=(Date.now()-REC.t0)/1000; cb.tick&&cb.tick(Math.min(limit,s)); if(s>=limit) REC.end(); },200);
+  r.onerror=e=>{ if(me!==REC.id) return;
+    if(['not-allowed','service-not-allowed','audio-capture','language-not-supported'].includes(e.error)) REC.fail(e.error==='audio-capture'?'busy':'service');
+    else if(e.error==='network') REC.dud+=2; };
+  r.onend=()=>{ if(me!==REC.id) return; REC.commit(); if(!REC.on){ REC.finish(); return; }
+    if(!REC.got&&Date.now()-REC.opened<1500) REC.dud++;
+    if(REC.dud>=4){ REC.fail('service'); return; }
+    REC.id++; REC.live=false; REC.opened=Date.now(); REC.wait=setTimeout(REC.open,250); };
+  try{ r.start(); }catch(_){ REC.dud++; if(REC.dud>=4) REC.fail('service'); else REC.wait=setTimeout(REC.open,400); }
 };
-REC.end=function(){ REC.on=false; try{ REC.rec&&REC.rec.stop(); }catch(_){} setTimeout(()=>REC.finish(),700); };
+REC.retry=function(){ REC.commit(); if(!REC.t0||!REC.first) REC.dud++; REC.id++; clearTimeout(REC.wait); try{ REC.rec&&REC.rec.abort(); }catch(_){} if(REC.dud>=2&&!REC.first){ REC.fail('service'); return; } REC.live=false; REC.opened=Date.now(); REC.wait=setTimeout(REC.open,400); };
+REC.end=function(){ if(!REC.on) return; REC.on=false; clearTimeout(REC.wait); try{ REC.rec&&REC.rec.stop(); }catch(_){} setTimeout(()=>REC.finish(),REC.live?1500:0); };
+REC.close=function(){ REC.done=true; REC.on=false; REC.live=false; REC.id++; clearInterval(REC.tick); clearTimeout(REC.wait); };
+REC.fail=function(kind){ if(REC.done) return; const cb=REC.cb; REC.close(); try{ REC.rec&&REC.rec.abort(); }catch(_){} cb.fail&&cb.fail(kind); };
 REC.finish=function(){
-  if(REC.done) return; REC.done=true; REC.on=false; clearInterval(REC.tick);
-  const text=(REC.final+REC.interim).trim(), t1=REC.last||Date.now(), t0=REC.first||t1;
-  const sec=Math.min(REC.limit,Math.max(3,(t1-t0)/1000+2));
-  const conf=REC.conf.length?mean(REC.conf):null;
-  REC.cb.finish&&REC.cb.finish({text,sec,conf,pauses:REC.pauses});
+  if(REC.done) return; REC.commit(); const cb=REC.cb; REC.close(); try{ REC.rec&&REC.rec.abort(); }catch(_){}
+  const text=REC.text(), t1=REC.last||Date.now(), t0=REC.first||t1;
+  cb.finish&&cb.finish({text,sec:Math.min(REC.limit,Math.max(3,(t1-t0)/1000+2)),conf:REC.conf.length?mean(REC.conf):null,pauses:REC.pauses});
 };
-REC.abort=function(){ REC.on=false; REC.done=true; clearInterval(REC.tick); try{ REC.rec&&REC.rec.abort(); }catch(_){} };
+REC.abort=function(){ const was=!REC.done; REC.close(); if(was) try{ REC.rec&&REC.rec.abort(); }catch(_){} };
 const wordsOf=t=>(t.toLowerCase().match(/[a-z']+/g)||[]).length;
 
 /* ---------- Progress ---------- */
@@ -554,6 +633,11 @@ function prog(part){
 }
 
 /* ---------- Start ---------- */
+function inappNote(){
+  if(!INAPP) return '';
+  const link=ANDROID?`<div style="height:10px"></div><a class="btn navy sm" href="intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end">افتح في Chrome</a>`:'';
+  return `<div class="warn">إنت فاتح الاختبار من جوه تطبيق (زي انستجرام)، والمايك ممكن ما يشتغلش هنا. ${ANDROID?'افتحه من Chrome:':'دوس على ⋯ فوق واختار <span class="en" style="display:inline-block">Open in external browser</span>.'}${link}</div>`;
+}
 function viewStart(){
   progEl.innerHTML='';
   const steps=Array.from({length:12},(_,i)=>`<div class="st" style="height:${24+i*6.4}%"></div>`).join('');
@@ -565,7 +649,7 @@ function viewStart(){
     <div class="groups" aria-hidden="true"><span>A1</span><span>A2</span><span>B1</span><span>B2</span></div>
   </div></section>
   <main class="wrap"><form class="card lift view" id="f" novalidate>
-    <h2 class="h">ابدأ الاختبار</h2>
+    ${inappNote()}<h2 class="h">ابدأ الاختبار</h2>
     <p class="lead">اكتب بياناتك الأول. هتتبعت نتيجتك لأكاديمية ETOS وهنتواصل معاك بعدها.</p>
     <div class="fld" id="fn"><label for="name">الاسم بالكامل</label><input id="name" autocomplete="name" placeholder="Your full name"><div class="err">اكتب اسمك (حرفين على الأقل).</div></div>
     <div class="fld" id="fe"><label for="email">الإيميل <span style="font-weight:500;color:var(--muted)">(اختياري)</span></label><input id="email" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com"><div class="err">الإيميل فيه غلطة. صححه أو سيب الخانة فاضية.</div></div>
@@ -603,46 +687,40 @@ function normPhone(raw){
   return null;
 }
 
-/* ---------- Check: microphone (required) and sound ---------- */
+/* ---------- Check: sound first, then microphone (required) ---------- */
 function viewCheck(){
   progEl.innerHTML='';
+  const heard=S.listenOK===true;
   app.innerHTML=`<main class="wrap view" style="padding-top:18px"><div class="card">
     <div class="qmeta"><span class="chip">Check</span><span class="cnt">قبل ما نبدأ</span></div>
-    <h2 class="h">اختبر المايك والصوت</h2>
-    <p class="lead">الاختبار فيه Speaking وListening، فالمايك إجباري.</p>
-    ${SR?'':`<div class="warn">المتصفح ده مش بيدعم التعرف على الصوت. افتح الصفحة من Chrome (أندرويد أو كمبيوتر) أو Safari (آيفون) وجرب تاني. لو المشكلة مستمرة كلمنا من زرار Contact us.</div>`}
-    <div class="chkrow"><b id="b1" class="${S.micOK?'ok':''}">${S.micOK?'✓':'1'}</b><div><strong>المايك</strong><p>دوس على المايك واسمح للمتصفح بيه، وقول بالإنجليزي: <span class="en">"My name is ..."</span></p>
-      <div class="tr en empty" id="mtr" style="min-height:48px;margin:0 0 10px">${S.micOK?'Microphone works.':'Your words will appear here...'}</div>
-      <button class="btn navy sm" id="mtest" ${SR?'':'disabled'}>${S.micOK?'جرّب تاني':'ابدأ اختبار المايك'}</button></div></div>
-    <div class="chkrow"><b id="b2" class="${S.listenOK!=null?'ok':''}">${S.listenOK!=null?'✓':'2'}</b><div><strong>الصوت</strong><p>${TTS?'دوس تشغيل وسمّع الجملة. هتحتاجه في جزء الـ Listening.':'المتصفح ده مش بيشغل الصوت، فهنتخطى جزء الـ Listening.'}</p>
-      ${TTS?`<div class="row" style="justify-content:flex-start"><button class="btn navy sm" id="splay">▶ شغّل الصوت</button><button class="btn ghost sm" id="shear" hidden>سمعته</button><button class="btn ghost sm" id="sno" hidden>ما سمعتش</button></div><p id="smsg" style="margin-top:8px"></p>`:''}</div></div>
-    <button class="btn block" id="gotest" disabled style="margin-top:8px">ابدأ الاختبار ←</button>
+    <h2 class="h">اختبر الصوت والمايك</h2>
+    <p class="lead">خطوتين سريعتين قبل ما نبدأ.</p>${inappNote()}
+    <div class="chkrow"><b id="b1" class="${heard?'ok':''}">${heard?'✓':'1'}</b><div><strong>الصوت</strong><p>علّي صوت الميديا في الموبايل، ودوس تشغيل.</p>
+      <div class="row" style="justify-content:flex-start"><button class="btn navy sm" id="splay">▶ شغّل الصوت</button><button class="btn ghost sm" id="shear" hidden>سمعته</button><button class="btn ghost sm" id="sno" hidden>ما سمعتش</button></div><p id="smsg" aria-live="polite" style="margin-top:8px"></p></div></div>
+    <div class="chkrow"><b id="b2" class="${S.micOK?'ok':''}">${S.micOK?'✓':'2'}</b><div><strong>المايك</strong><p>دوس الزرار، اسمح للمتصفح بالمايك، واتكلم. لو الشريط اتحرك يبقى المايك شغال.</p>
+      <div class="lvl"><u id="lv"></u></div>
+      <button class="btn navy sm" id="mtest">${S.micOK?'جرّب تاني':'ابدأ اختبار المايك'}</button><p id="mmsg" aria-live="polite" style="margin-top:8px">${S.micOK?'المايك شغال.':''}</p></div></div>
+    <button class="btn block" id="gotest" style="margin-top:8px">ابدأ الاختبار ←</button>
   </div></main>`;
-  const go_=document.getElementById('gotest'), upd=()=>{ go_.disabled=!(S.micOK&&(S.listenOK!=null||!TTS)); };
-  if(!TTS){ S.listenOK=false; }
+  const $=id=>document.getElementById(id), go_=$('gotest'), sp=$('splay'), he=$('shear'), no=$('sno'), msg=$('smsg'), mt=$('mtest'), mm=$('mmsg'), lv=$('lv');
+  const upd=()=>lock(go_,S.listenOK==null?'اختبر الصوت الأول: دوس "شغّل الصوت".':!S.micOK?'اختبر المايك الأول: دوس "ابدأ اختبار المايك" واتكلم.':'');
   upd();
-  const mt=document.getElementById('mtest'), mtr=document.getElementById('mtr');
-  mt.addEventListener('click',()=>{
-    if(REC.on){ REC.end(); return; }
-    mt.textContent='دوس لما تخلص'; mtr.textContent='Listening...'; mtr.classList.add('empty');
-    REC.begin(10,{
-      update(){ const t=(REC.final+REC.interim).trim(); mtr.textContent=t||'Listening...'; mtr.classList.toggle('empty',!t); },
-      tick(){},
-      finish(r){ mt.textContent='جرّب تاني';
-        if(wordsOf(r.text)>=2){ S.micOK=true; mtr.textContent=r.text; mtr.classList.remove('empty'); document.getElementById('b1').textContent='✓'; document.getElementById('b1').classList.add('ok'); save(); upd(); }
-        else { mtr.textContent='ما سمعناش صوت واضح. اتأكد إن المايك شغال وإن المتصفح واخد إذن، وجرب تاني.'; mtr.classList.add('empty'); } },
-      fail(){ mt.textContent='جرّب تاني'; mtr.textContent='المتصفح ما أخدش إذن المايك. اضغط على أيقونة القفل جنب عنوان الصفحة، فعّل المايك، وجرب تاني.'; mtr.classList.add('empty'); }
-    });
+  let tries=0, bad=0;
+  sp.addEventListener('click',()=>{ METER.stop(); mt.textContent=S.micOK?'جرّب تاني':'ابدأ اختبار المايك'; tries++; sp.textContent='بيحمّل...'; msg.textContent='';
+    playFile('check',ok=>{ sp.textContent='▶ شغّل تاني'; he.hidden=false; no.hidden=false; msg.textContent=ok?'سمعت كلمة blue؟':'الصوت ما اشتغلش. اتأكد من النت وجرّب تاني، أو دوس "ما سمعتش".'; },()=>{ sp.textContent='شغال...'; }); });
+  he.addEventListener('click',()=>{ S.listenOK=true; msg.textContent='تمام.'; $('b1').textContent='✓'; $('b1').classList.add('ok'); save(); upd(); });
+  no.addEventListener('click',()=>{ if(tries<2){ msg.textContent='علّي صوت الميديا (مش صوت الرنة)، وافصل البلوتوث لو موصول بسماعة تانية، ودوس تشغيل تاني.'; return; }
+    msg.textContent='مفيش مشكلة، هنكمّل من غير جزء الـ Listening.'; S.listenOK=false; $('b1').textContent='!'; save(); upd(); reportSkip(); });
+  const okMic=t=>{ METER.stop(); S.micOK=true; lv.style.width='100%'; mt.textContent='جرّب تاني'; mm.textContent=t; $('b2').textContent='✓'; $('b2').classList.add('ok'); save(); upd(); };
+  mt.addEventListener('click',()=>{ stopSound(); sp.textContent='▶ شغّل الصوت';
+    if(METER.on){ METER.stop(); lv.style.width='0'; mt.textContent='ابدأ اختبار المايك'; mm.textContent=''; return; }
+    mt.textContent='وقّف'; mm.textContent='اسمح للمتصفح باستخدام المايك...';
+    METER.begin({ ready(){ mm.textContent='اتكلم دلوقتي، قول: My name is ...'; },
+      level(v,voiced,secs){ lv.style.width=Math.round(v*100)+'%'; if(voiced>=.8){ okMic('المايك شغال.'); return; }
+        if(secs>10){ bad++; if(bad>=2){ okMic('المايك مفتوح، بس صوتك واطي. قرّب من الموبايل وإنت بتتكلم.'); return; }
+          METER.stop(); lv.style.width='0'; mt.textContent='جرّب تاني'; mm.textContent='ما سمعناش صوت. قرّب من المايك واتكلم بصوت أعلى، وجرّب تاني.'; } },
+      fail(k){ lv.style.width='0'; mt.textContent='جرّب تاني'; mm.textContent=k==='denied'?MIC_DENIED:k==='support'?'المتصفح ده مش بيفتح المايك. افتح اللينك من Chrome أو Safari.':'المايك مشغول أو مش موصول. اقفل أي مكالمة أو تطبيق بيستخدمه وجرّب تاني.'; } });
   });
-  if(TTS){
-    const sp=document.getElementById('splay'), he=document.getElementById('shear'), no=document.getElementById('sno'), msg=document.getElementById('smsg');
-    sp.addEventListener('click',()=>{
-      const vs=voices(); if(!S.voice&&vs.length){ const good=vs.filter(v=>/google|natural|premium|enhanced/i.test(v.name)); S.voice=pick(good.length?good:vs).name; }
-      say('Please listen carefully. The word is: blue.',.9,()=>{ he.hidden=false; no.hidden=false; });
-    });
-    he.addEventListener('click',()=>{ S.listenOK=true; msg.textContent='تمام.'; document.getElementById('b2').textContent='✓'; document.getElementById('b2').classList.add('ok'); save(); upd(); });
-    no.addEventListener('click',()=>{ msg.textContent='ارفع الصوت أو وصّل سماعة وجرب تشغيل تاني. لو لسه ما سمعتش، هنتخطى جزء الـ Listening.'; S.listenOK=false; document.getElementById('b2').textContent='!'; upd(); });
-  }
   go_.addEventListener('click',()=>startReceptive());
 }
 
@@ -671,31 +749,38 @@ function viewQ(){
   app.innerHTML=`<main class="wrap view" style="padding-top:18px"><div class="card">
     <div class="qmeta"><span class="chip ${isX?'x':''}">${isX?'Extra check':SKN[it.s]}</span><span class="cnt">${S.qi+1} / ${S.plan.length}</span></div>
     ${it.s==='R'?`<blockquote class="passage en">${esc(it.t)}</blockquote>`:''}
-    ${lis?`<div class="play"><button type="button" id="pl" aria-label="Play audio">${PLAYSVG}</button><span id="plt">Listen, then choose the answer. You can play it twice.</span></div>`:''}
+    ${lis?`<div class="play"><button type="button" id="pl" aria-label="Play audio">${PLAYSVG}</button><span id="plt">Listen, then choose the answer. You can play it twice.</span></div><p class="center" style="margin:0 0 12px"><button type="button" class="link" id="nosound">الصوت مش شغال؟</button></p>`:''}
     <h2 class="qtext en">${esc(it.q)}</h2>
     <div class="opts" role="group" aria-label="Answers">
       ${ord.map((oi,k)=>`<button type="button" class="opt en" data-k="${k}" aria-pressed="false"><b>${'ABCD'[k]}</b><span>${esc(it.o[oi])}</span></button>`).join('')}
       <button type="button" class="opt idk" data-k="-1" aria-pressed="false"><b>?</b><span>مش عارف</span></button>
     </div>
-    <div class="bar"><button class="btn block" id="next" disabled>التالي ←</button></div>
+    <div class="bar"><button class="btn block" id="next">التالي ←</button></div>
   </div></main>`;
   const btns=[...app.querySelectorAll('.opt')], nx=document.getElementById('next');
-  const choose=k=>{ S.sel=k; btns.forEach(b=>{ const on=+b.dataset.k===k; b.classList.toggle('sel',on); b.setAttribute('aria-pressed',on); }); nx.disabled=false; save(); };
+  const choose=k=>{ S.sel=k; btns.forEach(b=>{ const on=+b.dataset.k===k; b.classList.toggle('sel',on); b.setAttribute('aria-pressed',on); }); lock(nx,''); save(); };
+  lock(nx,'اختار إجابة، أو دوس "مش عارف".');
   btns.forEach(b=>b.addEventListener('click',()=>choose(+b.dataset.k)));
   if(S.sel!=null) choose(S.sel);
   if(lis){
     const pl=document.getElementById('pl'), plt=document.getElementById('plt');
     const left=()=>2-S.plays;
+    if(left()<=0){ pl.disabled=true; plt.textContent='No plays left. Choose your answer.'; }
     pl.addEventListener('click',()=>{
       if(S.plays>=2||pl.classList.contains('busy')) return;
-      S.plays++; pl.classList.add('busy'); plt.textContent='Playing...';
-      say(it.t,it.l<=3?.8:it.l<=6?.9:1,()=>{ pl.classList.remove('busy'); plt.textContent=left()>0?`Plays left: ${left()}`:'No plays left. Choose your answer.'; if(left()<=0) pl.disabled=true; });
+      pl.classList.add('busy'); plt.textContent='Loading...';
+      playFile('q'+it.i,ok=>{ pl.classList.remove('busy');
+        if(!ok){ plt.textContent='الصوت ما اشتغلش. اتأكد من النت ودوس تاني. دي مش محسوبة عليك.'; return; }
+        S.plays++; save(); plt.textContent=left()>0?`Plays left: ${left()}`:'No plays left. Choose your answer.'; if(left()<=0) pl.disabled=true; },()=>{ plt.textContent='Playing...'; });
     });
+    let asked=false; const ns=document.getElementById('nosound');
+    ns.addEventListener('click',()=>{ if(!asked){ asked=true; ns.textContent='علّي صوت الميديا وجرّب تاني. لسه مفيش صوت؟ دوس هنا نتخطى الـ Listening'; return; }
+      S.listenOK=false; let c=0; S.plan=S.plan.map((k,x)=>x>=S.qi&&k==='T'?'GRV'[c++%3]:k); reportSkip(); pickNext(); go('lang'); });
   }
   nx.addEventListener('click',()=>{
     if(S.sel==null) return;
     const ok=S.sel>=0&&ord[S.sel]===0;
-    S.resp.push({i:it.i,s:it.s,l:it.l,ok}); S.theta=estimate(S.resp).th; S.qi++;
+    S.resp.push({i:it.i,s:it.s,l:it.l,ok,idk:S.sel===-1}); S.theta=estimate(S.resp).th; S.qi++;
     if(S.qi<S.plan.length){ pickNext(); go('lang'); return; }
     if(S.extra<4&&uncertain()){ const cyc=S.listenOK?['G','R','V','T']:['G','R','V']; S.plan.push(cyc[S.extra%cyc.length]); S.extra++; pickNext(); go('lang'); return; }
     startWriting();
@@ -722,16 +807,16 @@ function viewWriting(){
     <p class="hint" id="wh">اكتب بالإنجليزي بكلماتك إنت، من غير مترجم. المطلوب حوالي ${S.wTarget} كلمة. الحد الأدنى 10 كلمات.</p>
     <textarea class="w" id="w" placeholder="Write here..." spellcheck="false" autocapitalize="sentences"></textarea>
     <div class="wc" id="wc"><span id="wn">0 words</span><div class="meter"><u id="wm"></u></div><span>${S.wTarget}</span></div>
-    <button class="btn block" id="wnext" disabled>التالي ←</button>
+    <button class="btn block" id="wnext">التالي ←</button>
   </div></main>`;
   const w=document.getElementById('w'), wn=document.getElementById('wn'), wm=document.getElementById('wm'), wc=document.getElementById('wc'), nx=document.getElementById('wnext'), wh=document.getElementById('wh'), hint0=wh.textContent;
   w.value=S.writing||'';
-  const upd=()=>{ const n=wordsOf(w.value); wn.textContent=n+(n===1?' word':' words'); wm.style.width=Math.min(100,n/S.wTarget*100)+'%'; wc.classList.toggle('ok',n>=S.wTarget); const real=realWords(w.value); nx.disabled=n<10||real<6; if(n>=10&&real<6) wh.textContent='اكتب جمل حقيقية بالإنجليزي عشان نقدر نحدد مستواك.'; else if(wh.textContent.startsWith('اكتب جمل')) wh.textContent=hint0; S.writing=w.value; };
+  const upd=()=>{ const n=wordsOf(w.value); wn.textContent=n+(n===1?' word':' words'); wm.style.width=Math.min(100,n/S.wTarget*100)+'%'; wc.classList.toggle('ok',n>=S.wTarget); const real=realWords(w.value); lock(nx,n<10?`اكتب ${10-n} كلمات كمان على الأقل.`:real<6?'اكتب جمل حقيقية بالإنجليزي.':''); if(n>=10&&real<6) wh.textContent='اكتب جمل حقيقية بالإنجليزي عشان نقدر نحدد مستواك.'; else if(wh.textContent.startsWith('اكتب جمل')) wh.textContent=hint0; S.writing=w.value; };
   w.addEventListener('input',()=>{ upd(); save(); });
   w.addEventListener('paste',e=>{ e.preventDefault(); const o=wh.textContent; wh.textContent='اكتب بنفسك من غير لصق.'; setTimeout(()=>{ wh.textContent=o; },1800); });
   upd();
   const t0=Date.now(); clearInterval(wtimer); wtimer=setInterval(()=>{ const s=Math.floor((Date.now()-t0)/1000), el=document.getElementById('wt'); if(el) el.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); },1000);
-  nx.addEventListener('click',()=>{ S.spIdx=0; S.sp=[null,null,null,null]; S.spPrompts=[]; S.redo={}; go('speaking'); });
+  nx.addEventListener('click',()=>{ S.spIdx=0; S.sp=[null,null,null,null]; S.spPrompts=[]; S.redo={}; S.miss=0; S.recMode=!SR; go('speaking'); });
 }
 
 /* ---------- Speaking: 4 tasks, microphone required ---------- */
@@ -763,38 +848,56 @@ function spPrompt(i){
 }
 function viewSpeaking(){
   prog(5);
-  const i=S.spIdx, prompt=spPrompt(i), lim=LIMITS[i];
+  const i=S.spIdx, prompt=spPrompt(i), lim=LIMITS[i], rec=S.recMode||!SR;
+  const idle=rec?'دوس على المايك واتكلم.':'Your words will appear here...';
   app.innerHTML=`<main class="wrap view" style="padding-top:18px"><div class="card">
     <div class="qmeta"><span class="chip">${NAMES[i]}</span><span class="cnt">${i+1} / 4</span></div>
     ${i===0?`<p class="hint">اقرا الجملة دي بصوت عالي وبوضوح، زي ما هي مكتوبة.</p><div class="target en">${esc(prompt)}</div>`:`<h2 class="qtext en">${esc(prompt)}</h2><p class="hint">فكّر ثواني، وبعدين دوس على المايك وتكلم لحد ${lim} ثانية. اتكلم بجمل كاملة. دوس تاني لما تخلص.</p>`}
     <div class="micwrap"><svg class="ringsvg" viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="54"/><circle class="fg" id="ring" cx="60" cy="60" r="54"/></svg><button class="mic" id="mic" aria-label="Start recording">${MICSVG}</button></div>
     <div class="timer" id="tm">0:00 / 0:${lim}</div>
-    <div class="tr en empty" id="tr" aria-live="polite">Your words will appear here...</div>
-    <p class="note center">الصوت بيتحول لنص بواسطة المتصفح (في Chrome ده بيتم عن طريق خدمة جوجل)، ومش بنحفظ أي تسجيل صوتي.</p>
-    <div class="row"><button class="btn ghost" id="redo" hidden>سجل تاني (مرة واحدة)</button><button class="btn" id="cont" disabled>${i<3?'التالي ←':'شوف نتيجتك ←'}</button></div>
+    ${rec?'<div class="lvl"><u id="lv"></u></div>':''}
+    <div class="tr empty ${rec?'':'en'}" id="tr" aria-live="polite">${idle}</div>
+    <div id="pb"></div>
+    <p class="center" id="altw" ${rec||!S.miss?'hidden':''} style="margin:12px 0 0"><button type="button" class="link" id="alt">كلامك مش بيظهر؟ سجّل صوتك من غير كتابة</button></p>
+    <p class="note center">${rec?'متصفحك مش بيكتب الكلام، فهتسجل صوتك بس. التسجيل بيفضل على جهازك ومش بيتبعت، والـ Speaking هنراجعه معاك بنفسنا.':'الصوت بيتحول لنص بواسطة المتصفح (في Chrome ده بيتم عن طريق خدمة جوجل)، ومش بنحفظ أي تسجيل صوتي.'}</p>
+    <div class="row"><button class="btn ghost" id="redo" hidden>سجل تاني (مرة واحدة)</button></div><div style="height:10px"></div>
+    <button class="btn block" id="cont">${i<3?'التالي ←':'شوف نتيجتك ←'}</button>
   </div></main>`;
-  const mic=document.getElementById('mic'), tr=document.getElementById('tr'), tm=document.getElementById('tm'), ring=document.getElementById('ring'), redo=document.getElementById('redo'), cont=document.getElementById('cont');
+  const $=id=>document.getElementById(id), mic=$('mic'), tr=$('tr'), tm=$('tm'), ring=$('ring'), redo=$('redo'), cont=$('cont'), lv=$('lv'), pb=$('pb');
+  const need='دوس على المايك وسجل إجابتك الأول.';
   const setUI=on=>{ mic.classList.toggle('rec',on); mic.innerHTML=on?STOPSVG:MICSVG; mic.setAttribute('aria-label',on?'Stop recording':'Start recording'); };
-  const show=r=>{ tr.textContent=r.text; tr.classList.remove('empty'); cont.disabled=false; redo.hidden=!!S.redo[i]; };
-  if(S.sp[i]&&S.sp[i].text) show(S.sp[i]);
+  const say_=(t,empty)=>{ tr.textContent=t; tr.classList.toggle('empty',!!empty); };
+  const tick=s=>{ ring.style.strokeDashoffset=339.3*(1-s/lim); tm.textContent=Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')+' / 0:'+lim; };
+  const show=r=>{ say_(r.audio?`تمام، اتسجل ${Math.round(r.sec)} ثانية.`:r.text); lock(cont,''); redo.hidden=!!S.redo[i]; };
+  const miss=t=>{ S.miss++; S.sp[i]=null; save(); setUI(false); say_(t,true); lock(cont,need); redo.hidden=true; if(!rec) $('altw').hidden=false; };
+  const base=()=>({pauses:0,target:i===0?prompt:[0,35,50,60][i],prompt});
+  const toRec=()=>{ REC.abort(); S.recMode=true; save(); viewSpeaking(); };
+  lock(cont,need); if(S.sp[i]) show(S.sp[i]);
+  $('alt').addEventListener('click',toRec);
+  const stopRec=()=>{ if(!METER.on) return; const v=METER.voiced, secs=METER.secs, mr=METER.mr, ch=METER.chunks;
+    const okd=v>=(i===0?1:2.5)||(S.miss>=2&&secs>=6);
+    if(mr&&okd) mr.onstop=()=>{ try{ const a=document.createElement('audio'); a.controls=true; a.style.width='100%'; a.src=URL.createObjectURL(new Blob(ch,{type:mr.mimeType||'audio/mp4'})); pb.replaceChildren(a); }catch(_){} };
+    METER.stop(); setUI(false); lv.style.width='0';
+    if(!okd){ miss('ما سمعناش صوت كفاية. قرّب من المايك واتكلم أكتر، وجرّب تاني.'); return; }
+    S.sp[i]=Object.assign(base(),{text:'',audio:true,sec:Math.min(lim,secs),conf:null}); save(); show(S.sp[i]); };
   mic.addEventListener('click',()=>{
-    if(!SR){ tr.textContent='المتصفح ده مش بيدعم التسجيل. افتح الصفحة من Chrome أو Safari.'; return; }
-    if(REC.on){ REC.end(); return; }
-    redo.hidden=true; cont.disabled=true; ring.style.strokeDashoffset=339.3; setUI(true);
+    if(rec){ if(METER.on){ stopRec(); return; } } else if(!REC.done){ REC.end(); say_('لحظة...',true); return; }
+    if(S.sp[i]&&S.redo[i]) return;
+    if(S.sp[i]) S.redo[i]=1;
+    S.sp[i]=null; pb.replaceChildren(); redo.hidden=true; lock(cont,'خلّص التسجيل الأول: دوس على المربع لما تخلص كلام.'); tick(0); setUI(true); say_('لحظة، المايك بيفتح...',true);
+    if(rec){ METER.begin({ ready(){ say_('اتكلم دلوقتي...',true); }, level(v,vo,secs){ lv.style.width=Math.round(v*100)+'%'; tick(Math.min(lim,secs)); if(secs>=lim) stopRec(); },
+        fail(k){ setUI(false); lock(cont,need); say_(k==='denied'?MIC_DENIED:'المايك مشغول أو مش متاح. اقفل أي تطبيق بيستخدمه وجرّب تاني.',true); } },true); return; }
     REC.begin(lim,{
-      update(){ const t=(REC.final+REC.interim).trim(); tr.textContent=t||'Listening...'; tr.classList.toggle('empty',!t); },
-      tick(s){ ring.style.strokeDashoffset=339.3*(1-s/lim); tm.textContent=Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')+' / 0:'+lim; },
-      finish(r){
-        setUI(false);
-        if(wordsOf(r.text)<(i===0?3:5)){ tr.textContent='ما سمعناش صوت كفاية. دوس على المايك وجرب تاني بصوت أوضح.'; tr.classList.add('empty'); S.sp[i]=null; cont.disabled=true; redo.hidden=true; return; }
-        S.sp[i]={text:r.text,sec:r.sec,conf:r.conf,pauses:r.pauses,target:i===0?prompt:[0,35,50,60][i],prompt};
-        save(); show(S.sp[i]);
-      },
-      fail(){ setUI(false); tr.textContent='المتصفح ما أخدش إذن المايك. اضغط على أيقونة القفل جنب عنوان الصفحة، فعّل المايك، وجرب تاني. المايك إجباري في الاختبار.'; tr.classList.add('empty'); }
+      live(){ if(!REC.first) say_('اتكلم دلوقتي...',true); },
+      quiet(){ if(!REC.first) say_('مش سامعين كلام لسه. قرّب من المايك واتكلم بصوت أعلى.',true); $('altw').hidden=false; },
+      update(){ const t=REC.text(); if(t) say_(t); }, tick,
+      finish(r){ if(wordsOf(r.text)<(i===0?3:5)){ miss('ما سمعناش صوت كفاية. دوس على المايك وجرب تاني بصوت أوضح.'); return; }
+        setUI(false); S.sp[i]=Object.assign(base(),{text:r.text,sec:r.sec,conf:r.conf,pauses:r.pauses}); save(); show(S.sp[i]); },
+      fail(k){ if(k==='busy'){ miss('المايك مشغول أو مش متاح. اقفل أي تطبيق بيستخدمه وجرّب تاني.'); return; } S.miss++; toRec(); }
     });
   });
-  redo.addEventListener('click',()=>{ S.redo[i]=1; S.sp[i]=null; ring.style.strokeDashoffset=339.3; tm.textContent='0:00 / 0:'+lim; tr.textContent='Your words will appear here...'; tr.classList.add('empty'); redo.hidden=true; cont.disabled=true; save(); });
-  cont.addEventListener('click',()=>{ if(i<3){ S.spIdx=i+1; go('speaking'); } else go('analyzing'); });
+  redo.addEventListener('click',()=>{ S.redo[i]=1; S.sp[i]=null; pb.replaceChildren(); tick(0); say_(idle,true); redo.hidden=true; lock(cont,need); save(); });
+  cont.addEventListener('click',()=>{ if(!S.sp[i]) return; REC.abort(); METER.stop(); if(i<3){ S.spIdx=i+1; go('speaking'); } else go('analyzing'); });
 }
 
 /* ---------- Analysis ---------- */
@@ -829,8 +932,8 @@ function viewAnalyzing(){
     sk.W=Math.max(1,Math.min(12,Math.round(W))); sk.S=Sp!=null?Math.max(1,Math.min(12,Math.round(Sp))):null;
     const final=compose(sk);
     const vals=Object.values(sk).filter(x=>x!=null), spread=Math.max(...vals)-Math.min(...vals), se=est.se;
-    const conf=(se<.7&&spread<=2)?'عالية':(se<1.0&&spread<=4)?'متوسطة':'أولية، هنراجعها معاك';
-    const confEn=(se<.7&&spread<=2)?'High':(se<1.0&&spread<=4)?'Medium':'Preliminary';
+    const noS=sk.S==null; const conf=(se<.7&&spread<=2&&!noS)?'عالية':(se<1.0&&spread<=4)?'متوسطة':'أولية، هنراجعها معاك';
+    const confEn=(se<.7&&spread<=2&&!noS)?'High':(se<1.0&&spread<=4)?'Medium':'Preliminary';
     S.result={sk,final,conf,confEn,err:Math.max(1,Math.round(se)),ai:!!ai,note,wr:wTxt.rub,sr:spS?spS.rub:null,wpm:spS?spS.wpm:null,sentAt:0};
     mark(4); await wait(400);
     sendLead(); S.result.sentAt=Date.now(); go('gate');
@@ -838,7 +941,7 @@ function viewAnalyzing(){
 }
 function waText(){
   const r=S.result, f=S.form, one=v=>String(v).replace(/[*_~`\s]+/g,' ').trim();
-  const skills=['G','V','R','T','W','S'].filter(k=>r.sk[k]!=null).map(k=>`• ${SKN[k]}: ${LV(r.sk[k])}`).join('\n');
+  const skills=['G','V','R','T','W','S'].filter(k=>r.sk[k]!=null).map(k=>`• ${SKN[k]}: ${LV(r.sk[k])}`).join('\n')+(r.sk.T==null?'\n• Listening: skipped':'')+(r.sk.S==null?'\n• Speaking: to be checked with a teacher':'');
   return `*ETOS Placement Test*\n\n🎯 *My level: ${LV(r.final)}* (${BAND(r.final)})\n\n*Name:* ${one(f.name)}\n*WhatsApp:* +${f.phone}\n${f.email?`*Email:* ${f.email}\n`:''}\n*My skills*\n${skills}\n\nHi ETOS, I finished the test. Which group is right for me?`;
 }
 /* Tells the sheet which part the learner reached, so people who leave early are not lost. */
@@ -849,12 +952,26 @@ function track(){
   const step=S.step==='check'?'Microphone check':S.step==='lang'&&S.cur?SKN[BANK[S.cur.i].s]:S.step==='writing'?'Writing':S.step==='speaking'?'Speaking':'';
   const n=TRACK.indexOf(step); if(n<0||n<=(S.tr==null?-1:S.tr)) return;
   if(!S.id) S.id=Array.from({length:20},()=>'abcdefghijkmnpqrstuvwxyz23456789'[Math.floor(Math.random()*32)]).join('');
-  S.tr=n; save(); post({id:S.id,step,name:S.form.name,email:S.form.email,whatsapp:'+'+S.form.phone});
+  S.tr=n; save(); post({id:S.id,step,name:S.form.name,email:S.form.email,whatsapp:'+'+S.form.phone,skipped:skipText()});
+}
+/* What the learner skipped, in words for the team's sheet. */
+function skipText(){
+  const out=[], c={}; let n=0;
+  if(S.listenOK===false) out.push('Listening: skipped (no sound)');
+  for(const x of S.resp) if(x.idk){ n++; c[SKN[x.s]]=(c[SKN[x.s]]||0)+1; }
+  if(n) out.push('"I don\'t know": '+n+' ('+Object.keys(c).map(k=>k+' '+c[k]).join(', ')+')');
+  const v=S.sp.filter(x=>x&&x.audio).length; if(v) out.push('Speaking: '+v+' of 4 voice only, not scored');
+  if(S.noWa) out.push('WhatsApp: result not sent');
+  return out.join(' | ');
+}
+function reportSkip(after){
+  if(!CONFIG.leadEndpoint||!S.id) return;
+  post({id:S.id,step:TRACK[Math.max(0,S.tr||0)],after:!!after,name:S.form.name,email:S.form.email,whatsapp:'+'+S.form.phone,skipped:skipText()});
 }
 function sendLead(){
   if(!CONFIG.leadEndpoint) return;
   try{ const r=S.result;
-    fetch(CONFIG.leadEndpoint,{method:'POST',mode:'no-cors',keepalive:true,headers:{'Content-Type':'text/plain'},body:JSON.stringify({id:S.id,name:S.form.name,email:S.form.email,whatsapp:'+'+S.form.phone,level:LV(r.final),skills:Object.fromEntries(Object.entries(r.sk).map(([k,v])=>[SKN[k],v!=null?LV(v):null])),confidence:r.confEn,minutes:S.t0?Math.round((Date.now()-S.t0)/60000):null,writing_prompt:S.wPrompt,writing_text:S.writing,speaking:S.sp.map(x=>x?{prompt:x.prompt,text:x.text,sec:Math.round(x.sec),conf:x.conf,pauses:x.pauses}:null),items:S.resp.map(x=>({i:x.i,s:x.s,l:x.l,ok:x.ok})),time:new Date().toISOString()})}).catch(()=>{});
+    fetch(CONFIG.leadEndpoint,{method:'POST',mode:'no-cors',keepalive:true,headers:{'Content-Type':'text/plain'},body:JSON.stringify({id:S.id,name:S.form.name,email:S.form.email,whatsapp:'+'+S.form.phone,level:LV(r.final),skills:Object.fromEntries(Object.entries(r.sk).map(([k,v])=>[SKN[k],v!=null?LV(v):null])),confidence:r.confEn,skipped:skipText(),minutes:S.t0?Math.round((Date.now()-S.t0)/60000):null,writing_prompt:S.wPrompt,writing_text:S.writing,speaking:S.sp.map(x=>x?{prompt:x.prompt,text:x.audio?`[Spoke ${Math.round(x.sec)} sec, no transcript: check with a teacher]`:x.text,sec:Math.round(x.sec),conf:x.conf,pauses:x.pauses}:null),items:S.resp.map(x=>({i:x.i,s:x.s,l:x.l,ok:x.ok})),time:new Date().toISOString()})}).catch(()=>{});
   }catch(_){}
 }
 
@@ -871,7 +988,7 @@ function viewGate(){
     <div id="alt" hidden><button class="link" id="skip">مش قادر أفتح واتساب؟ اعرض النتيجة</button></div>
   </div></main>`;
   document.getElementById('send').addEventListener('click',()=>{ setTimeout(()=>go('result'),500); });
-  setTimeout(()=>{ const a=document.getElementById('alt'); if(a){ a.hidden=false; document.getElementById('skip').addEventListener('click',()=>go('result')); } },CONFIG.skipSendAfter*1000);
+  setTimeout(()=>{ const a=document.getElementById('alt'); if(a){ a.hidden=false; document.getElementById('skip').addEventListener('click',()=>{ S.noWa=true; reportSkip(true); go('result'); }); } },CONFIG.skipSendAfter*1000);
 }
 const lab=x=>x>=.67?['قوي','s2']:x>=.4?['متوسط','s1']:['محتاج تدريب',''];
 function rbRow(title,obj,keys){ return `<h4>${title}</h4><div class="rbs">${keys.map(([k,n])=>{ const [t,c]=lab(obj[k]); return `<span class="rb ${c}">${n} · ${t}</span>`; }).join('')}</div>`; }
@@ -893,7 +1010,8 @@ function viewResult(){
     <section class="card sec"><h3>مستواك في كل مهارة <span class="pill">دقة التقدير: ${r.conf} (±${r.err})</span></h3><div class="brk">${bars}</div>
       ${strong.length&&weak.length?`<p class="note">أقوى مهارة: <b class="en" style="display:inline-block">${strong.join(', ')}</b>. أحوج مهارة للتدريب: <b class="en" style="display:inline-block">${weak.join(', ')}</b>.</p>`:''}
       ${prodGap?`<p class="note">مستواك في الكتابة أو التحدث أقل من باقي المهارات. ده طبيعي لمعظم الطلاب، وده بالظبط اللي بنشتغل عليه في الكورس.</p>`:''}
-      ${S.listenOK?'':`<p class="note">جزء الـ Listening اتخطى على جهازك، فالنتيجة من 5 مهارات.</p>`}
+      ${S.listenOK?'':`<p class="note">جزء الـ Listening اتخطى على جهازك، فمش محسوب في النتيجة.</p>`}
+      ${sk.S==null?'<p class="note">متصفحك ما كتبش كلامك، فالـ Speaking مش محسوب في النتيجة. هنراجعه معاك في أول حصة.</p>':''}
       ${rbRow('Writing',r.wr,[['grammar','Grammar accuracy'],['vocab','Vocabulary range'],['coherence','Coherence'],['organization','Organization'],['task','Task achievement']])}
       ${r.sr?rbRow('Speaking',r.sr,[['grammar','Grammar accuracy'],['vocab','Vocabulary range'],['fluency','Fluency'],['coherence','Coherence'],['pronunciation','Pronunciation'],['task','Task achievement']]):''}
       ${r.note?`<p class="note">${esc(r.note)}</p>`:''}
@@ -910,13 +1028,14 @@ function viewResult(){
         <li><span>هنرشحلك مجموعة <b class="en" style="display:inline-block">${LV(L)}</b>. ${batch}.</span></li>
         <li><span>تحجز مقعدك (المجموعة ${CONFIG.seats} طلاب بس) وتبدأ من أول حصة.</span></li></ol>
       <div style="height:18px"></div>
-      <a class="btn block" href="${href}" target="_blank" rel="noopener">ابعت نتيجتي على واتساب ←</a>
+      <a class="btn block" id="wa2" href="${href}" target="_blank" rel="noopener">ابعت نتيجتي على واتساب ←</a>
       <div style="height:10px"></div>
       <div class="row"><a class="btn ghost" href="${waLink('Hello ETOS, I took the placement test and I have a question.')}" target="_blank" rel="noopener">Contact us</a><button class="btn ghost" id="cp">انسخ النتيجة</button><button class="btn ghost" id="again">اعمل الاختبار تاني</button></div>
       <div class="toast" id="ts" aria-live="polite"></div>
       <p class="note center">هنتواصل معاك على <bdi dir="ltr">+${esc(S.form.phone)}</bdi>${S.form.email?` و <bdi dir="ltr">${esc(S.form.email)}</bdi>`:''}</p>
       <p class="disc">مستويات A1.1 إلى B2.3 تقسيم داخلي في ETOS مبني على أوصاف CEFR، وليست تصنيفًا رسميًا أو شهادة. النتيجة تقدير أولي بيساعدنا نحطك في المجموعة المناسبة، وبنراجعها معاك في أول حصة.</p>
     </section></main>`;
+  document.getElementById('wa2').addEventListener('click',()=>{ if(S.noWa){ S.noWa=false; save(); reportSkip(true); } });
   document.getElementById('cp').addEventListener('click',async()=>{
     const ts=document.getElementById('ts');
     try{ await navigator.clipboard.writeText(waText()); ts.textContent='اتنسخت. ابعتها لنا على الواتساب.'; }catch(_){ ts.textContent='النسخ مش متاح هنا. استخدم زرار الواتساب.'; }
@@ -926,14 +1045,13 @@ function viewResult(){
 
 function render(){
   clearInterval(wtimer);
-  try{ speechSynthesis.cancel(); }catch(_){}
-  if(S.step!=='speaking'&&S.step!=='check') REC.abort();
+  stopSound(); METER.stop(); REC.abort();
   ({start:viewStart,check:viewCheck,lang:viewQ,writing:viewWriting,speaking:viewSpeaking,analyzing:viewAnalyzing,gate:viewGate,result:viewResult}[S.step]||viewStart)();
 }
 document.addEventListener('keydown',e=>{
   if(S.step!=='lang'||e.target.closest('input,textarea')) return;
   if(/^[1-4]$/.test(e.key)){ const b=app.querySelector('.opt[data-k="'+(+e.key-1)+'"]'); if(b) b.click(); }
-  else if(e.key==='Enter'){ const n=document.getElementById('next'); if(n&&!n.disabled) n.click(); }
+  else if(e.key==='Enter'){ const n=document.getElementById('next'); if(n) n.click(); }
 });
 function boot(d){
   if(d&&d.step){ S=Object.assign(S,d); if(S.step==='analyzing') S.step='speaking'; }
